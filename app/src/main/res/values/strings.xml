@@ -1,0 +1,100 @@
+<resources>
+    <string name="app_name">AirProp</string>
+    <string name="app_version">v2.4.0</string>
+    <string name="tagline">Your Real Estate Business, Simplified.</string>
+    <string name="splash_subtitle">Real Estate Business Operating System</string>
+    <string name="secure_boot">Secure Boot</string>
+    <string name="preparing_workspace">Preparing your workspace…</string>
+    <string name="checking_authentication">Checking authentication…</string>
+    <string name="session_nav_states">Session Navigation States</string>
+    <string name="not_signed_in">Not Signed In</string>
+    <string name="signed_in">Signed In</string>
+    <string name="not_authenticated">Not Authenticated</string>
+    <string name="navigate_to_login">Navigate to Login</string>
+    <string name="already_authenticated">Already Authenticated</string>
+    <string name="navigate_to_dashboard">Navigate to Dashboard</string>
+
+    <string name="welcome_back">Welcome Back</string>
+    <string name="login_subtitle">Sign in to access your properties, leads, and deals.</string>
+    <string name="email_address">Email Address</string>
+    <string name="email_placeholder">name@company.com</string>
+    <string name="password">Password</string>
+    <string name="password_placeholder">Enter your password</string>
+    <string name="remember_me">Remember Me</string>
+    <string name="forgot_password_q">Forgot Password?</string>
+    <string name="login">Login</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="continue_to_dashboard">Continue to Dashboard</string>
+    <string name="new_to_airprop">New to AirProp?</string>
+    <string name="create_workspace_link">Create Workspace</string>
+    <string name="encrypted_workspace_access">Encrypted Workspace Access</string>
+    <string name="copyright_footer">© 2026 AirProp • v2.4.0</string>
+    <string name="error_empty_fields_banner">Please enter your email and password to sign in.</string>
+    <string name="error_email_required">Email address is required.</string>
+    <string name="error_password_required">Password is required.</string>
+    <string name="error_invalid_email">Please enter a valid email address.</string>
+    <string name="error_incorrect_password">Incorrect password. Please try again.</string>
+    <string name="login_success_banner">Signed in successfully. Opening your AirProp workspace…</string>
+
+    <string name="forgot_password_title">Forgot Password</string>
+    <string name="forgot_password_subtitle">Enter your registered email address and we\'ll send you a secure link to reset your password.</string>
+    <string name="send_reset_link">Send Reset Link</string>
+    <string name="back_to_login">Back to Login</string>
+
+    <string name="reset_link_confirmation_title">Reset Link Sent</string>
+    <string name="reset_link_confirmation_subtitle">We\'ve sent a secure password reset link to your registered email address. Open the link or continue below to set a new password.</string>
+    <string name="continue_to_reset_password">Continue to Reset Password</string>
+    <string name="did_not_receive_email">Didn\'t receive the email? Check your spam folder or resend the link below.</string>
+
+    <string name="reset_password_title">Reset Password</string>
+    <string name="reset_password_subtitle">Create a strong new password for your AirProp account.</string>
+    <string name="new_password">New Password</string>
+    <string name="enter_new_password">Enter new password</string>
+    <string name="confirm_new_password">Confirm New Password</string>
+    <string name="reenter_new_password">Re-enter new password</string>
+    <string name="resend_link">Resend Link</string>
+    <string name="rule_8_chars">At least 8 characters</string>
+    <string name="rule_uppercase">At least 1 uppercase letter</string>
+    <string name="rule_number">At least 1 number</string>
+
+    <string name="create_workspace_title">Create Your Company Workspace</string>
+    <string name="create_workspace_subtitle">Tell us about your real estate business to set up your workspace.</string>
+    <string name="company_name">Company Name</string>
+    <string name="business_type">Business Type</string>
+    <string name="company_email">Company Email</string>
+    <string name="contact_number">Contact Number</string>
+    <string name="business_address">Business Address</string>
+    <string name="city">City</string>
+    <string name="state">State</string>
+    <string name="pin_code">PIN Code</string>
+    <string name="company_logo_upload">Company Logo Upload</string>
+    <string name="upload_company_logo">Upload company logo</string>
+    <string name="logo_hint">PNG, JPG up to 2 MB</string>
+    <string name="continue_label">Continue</string>
+
+    <string name="create_admin_title">Create Administrator Account</string>
+    <string name="create_admin_subtitle">Set up the primary admin login for your AirProp workspace.</string>
+    <string name="full_name">Full Name</string>
+    <string name="admin_email">Administrator Email</string>
+    <string name="create_strong_password">Create a strong password</string>
+    <string name="password_requirements">Password requirements</string>
+    <string name="confirm_password">Confirm Password</string>
+    <string name="reenter_password">Re-enter your password</string>
+    <string name="create_workspace">Create Workspace</string>
+    <string name="previous">Previous</string>
+
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_leads">Leads</string>
+    <string name="nav_properties">Properties</string>
+    <string name="nav_site_visits">Site Visits</string>
+    <string name="nav_more">More</string>
+
+    <string name="add_lead">Add Lead</string>
+    <string name="add_new_property">Add New Property</string>
+    <string name="schedule_site_visit">Schedule Site Visit</string>
+    <string name="company_profile">Company Profile</string>
+    <string name="cancel">Cancel</string>
+    <string name="next_step">Next Step</string>
+    <string name="schedule_visit">Schedule Visit</string>
+    <string name="required_indicator">* Required</string>
+</resources>
