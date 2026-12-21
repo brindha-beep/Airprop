@@ -126,7 +126,6 @@ class AuthOnboardingFlowTest {
           onRememberMeChange = {},
           onForgotPasswordClick = {},
           onLoginClick = {},
-          onContinueToDashboard = {},
           onCreateWorkspaceClick = { clicked = true },
         )
       }
@@ -134,6 +133,26 @@ class AuthOnboardingFlowTest {
 
     composeTestRule.onNodeWithTag("create_workspace_link").performScrollTo().performClick()
     assertTrue(clicked)
+  }
+
+  @Test
+  fun loginScreen_doesNotShowSuccessBannerOrContinueButton() {
+    composeTestRule.setContent {
+      AirPropTheme {
+        LoginScreen(
+          uiState = LoginUiState(isSuccess = true),
+          onEmailChange = {},
+          onPasswordChange = {},
+          onRememberMeChange = {},
+          onForgotPasswordClick = {},
+          onLoginClick = {},
+          onCreateWorkspaceClick = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("login_success_banner").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Continue to Dashboard").assertDoesNotExist()
   }
 
   @Test

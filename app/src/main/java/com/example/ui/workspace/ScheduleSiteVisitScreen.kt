@@ -68,9 +68,10 @@ import com.example.ui.theme.AirPropFieldBg
 import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropRequiredRed
 import com.example.ui.theme.AirPropTextSecondary
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
+import java.time.Instant
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,20 +85,24 @@ fun ScheduleSiteVisitScreen(
   onBackClick: () -> Unit,
   onSelectTab: (WorkspaceTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   val selectedLead = leads.firstOrNull { it.id == formState.selectedLeadId } ?: leads.firstOrNull()
   val selectedProperty = properties.firstOrNull { it.id == formState.selectedPropertyId } ?: properties.firstOrNull()
   var showDatePicker by remember { mutableStateOf(false) }
 
   if (showDatePicker) {
-    val datePickerState = rememberDatePickerState()
+    val selectedDate = AirPropDateTime.parseDate(formState.visitDate) ?: today
+    val datePickerState = rememberDatePickerState(
+      initialSelectedDateMillis = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
     DatePickerDialog(
       onDismissRequest = { showDatePicker = false },
       confirmButton = {
         TextButton(
           onClick = {
             datePickerState.selectedDateMillis?.let { millis ->
-              val formatted = SimpleDateFormat("dd / MM / yyyy", Locale.US).format(Date(millis))
-              onUpdate { it.copy(visitDate = formatted) }
+              val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+              onUpdate { it.copy(visitDate = AirPropDateTime.formatDate(date)) }
             }
             showDatePicker = false
           },
@@ -317,10 +322,10 @@ fun ScheduleSiteVisitScreen(
               modifier = Modifier.fillMaxWidth(),
             ) {
               AirPropTextField(
-                value = formState.visitDate,
+                value = formState.visitDate.ifBlank { AirPropDateTime.formatDate(today) },
                 onValueChange = { v -> onUpdate { it.copy(visitDate = v) } },
                 label = "Visit Date",
-                placeholder = "12 / 10 / 2026",
+                placeholder = AirPropDateTime.formatDate(today),
                 required = true,
                 testTag = "visit_date_input",
               )

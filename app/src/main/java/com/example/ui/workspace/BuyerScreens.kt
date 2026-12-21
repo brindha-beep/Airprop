@@ -1,5 +1,9 @@
 package com.example.ui.workspace
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -48,7 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +85,9 @@ import com.example.ui.theme.AirPropFieldBg
 import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import coil.compose.AsyncImage
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 import kotlin.math.ceil
 
 private enum class BuyerPreviewState(val label: String) {
@@ -401,6 +410,7 @@ fun BuyerProfileScreen(
   onFullHistoryClick: (Int) -> Unit,
   onSelectClientTab: (ClientNavTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   if (buyer == null) return
   var showAddNoteDialog by remember { mutableStateOf(false) }
   var noteInput by remember { mutableStateOf("") }
@@ -544,11 +554,11 @@ fun BuyerProfileScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
               if (buyerComms.isNotEmpty()) {
                 buyerComms.take(3).forEach { rec ->
-                  ActivityPreviewBox(title = rec.commType, detail = rec.summary, date = rec.dateLabel.substringBefore(","))
+                  ActivityPreviewBox(title = rec.commType, detail = rec.summary, date = AirPropDateTime.formatDateOrOriginal(rec.dateLabel))
                 }
               } else {
-                ActivityPreviewBox("Site Visit Completed", "${buyer.interestedPropertyTitle} • Positive feedback on layout", "Dec 8")
-                ActivityPreviewBox("Follow-up Call", "By ${buyer.assignedAgent} • Shared floor plan & payment schedule", "Dec 6")
+                ActivityPreviewBox("Site Visit Completed", "${buyer.interestedPropertyTitle} • Positive feedback on layout", AirPropDateTime.formatDate(today.minusDays(11)))
+                ActivityPreviewBox("Follow-up Call", "By ${buyer.assignedAgent} • Shared floor plan & payment schedule", AirPropDateTime.formatDate(today.minusDays(13)))
               }
             }
           }
@@ -598,6 +608,12 @@ fun EditBuyerScreen(
   onCancelClick: () -> Unit,
   onSelectClientTab: (ClientNavTab) -> Unit,
 ) {
+  val photoPickerLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.PickVisualMedia(),
+  ) { uri: Uri? ->
+    if (uri != null) onUpdate { it.copy(profilePhotoUri = uri.toString()) }
+  }
+
   Scaffold(
     topBar = {
       PartnerSubPageTopBar(title = "Create / Edit Buyer", onBackClick = onCancelClick)
@@ -623,6 +639,35 @@ fun EditBuyerScreen(
           }
 
           AirPropCard {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (formState.profilePhotoUri.isNotBlank()) {
+                AsyncImage(
+                  model = formState.profilePhotoUri,
+                  contentDescription = "Buyer profile photo",
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier.size(64.dp).clip(CircleShape),
+                )
+              } else {
+                InitialsAvatar(
+                  initials = formState.fullName.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
+                  bgColor = AirPropBlue,
+                  size = 64.dp,
+                )
+              }
+              AirPropSecondaryButton(
+                text = "Change Profile Photo",
+                onClick = {
+                  photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                  )
+                },
+              )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
             AirPropTextField(
               value = formState.fullName,
               onValueChange = { v -> onUpdate { it.copy(fullName = v) } },

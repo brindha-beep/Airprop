@@ -184,6 +184,8 @@ fun AirPropApp(
   val properties by workspaceViewModel.properties.collectAsStateWithLifecycle()
   val siteVisits by workspaceViewModel.siteVisits.collectAsStateWithLifecycle()
   val companyProfile by workspaceViewModel.companyProfile.collectAsStateWithLifecycle()
+  val isSavingCompanyProfile by workspaceViewModel.isSavingCompanyProfile.collectAsStateWithLifecycle()
+  val isSavingProperty by workspaceViewModel.isSavingProperty.collectAsStateWithLifecycle()
   val branches by workspaceViewModel.branches.collectAsStateWithLifecycle()
   val leadForm by workspaceViewModel.leadForm.collectAsStateWithLifecycle()
   val propertyForm by workspaceViewModel.propertyForm.collectAsStateWithLifecycle()
@@ -227,6 +229,7 @@ fun AirPropApp(
   val transactions by operationsViewModel.transactions.collectAsStateWithLifecycle()
   val transactionTimelines by operationsViewModel.transactionTimelines.collectAsStateWithLifecycle()
   val selectedPropertyId by operationsViewModel.selectedPropertyId.collectAsStateWithLifecycle()
+  val isSavingEditedProperty by operationsViewModel.isSavingProperty.collectAsStateWithLifecycle()
   val selectedVisitId by operationsViewModel.selectedVisitId.collectAsStateWithLifecycle()
   val selectedTransactionId by operationsViewModel.selectedTransactionId.collectAsStateWithLifecycle()
   val editPropertyForm by operationsViewModel.editPropertyForm.collectAsStateWithLifecycle()
@@ -357,17 +360,19 @@ fun AirPropApp(
             navController.navigate(AirPropRoutes.ROUTE_FORGOT_PASSWORD)
           },
           onLoginClick = {
-            authViewModel.submitLogin {
-              navController.navigate(AirPropRoutes.ROUTE_LOGIN_ERROR) {
-                launchSingleTop = true
+            authViewModel.submitLogin(
+              onNetworkError = {
+                navController.navigate(AirPropRoutes.ROUTE_LOGIN_ERROR) {
+                  launchSingleTop = true
+                }
+              },
+              onLoginSuccess = {
+                authViewModel.resetLoginFeedback()
+                navController.navigate(AirPropRoutes.ROUTE_DASHBOARD) {
+                  popUpTo(AirPropRoutes.ROUTE_LOGIN) { inclusive = true }
+                }
               }
-            }
-          },
-          onContinueToDashboard = {
-            authViewModel.resetLoginFeedback()
-            navController.navigate(AirPropRoutes.ROUTE_DASHBOARD) {
-              popUpTo(AirPropRoutes.ROUTE_LOGIN) { inclusive = true }
-            }
+            )
           },
           onCreateWorkspaceClick = {
             navController.navigate(AirPropRoutes.ROUTE_COMPANY_SETUP)
@@ -633,6 +638,7 @@ fun AirPropApp(
           },
           onBackClick = { navController.popBackStack() },
           onSelectTab = navigateToWorkspaceTab,
+          isSaving = isSavingProperty,
         )
       }
 
@@ -660,9 +666,18 @@ fun AirPropApp(
           profile = companyProfile,
           branches = branches,
           onUpdateProfile = { updated -> workspaceViewModel.updateCompanyProfile(updated) },
+          onDeleteLogo = workspaceViewModel::deleteCompanyLogo,
+          isSavingProfile = isSavingCompanyProfile,
           onAddBranch = workspaceViewModel::addBranch,
           onBackClick = { navController.popBackStack() },
           onSelectTab = navigateToWorkspaceTab,
+          onLogout = {
+            authViewModel.signOut {
+              navController.navigate(AirPropRoutes.ROUTE_LOGIN) {
+                popUpTo(0) { inclusive = true }
+              }
+            }
+          },
         )
       }
 
@@ -1182,6 +1197,7 @@ fun AirPropApp(
           },
           onCancelClick = { navController.popBackStack() },
           onSelectMainTab = navigateToMainAnalyticsTab,
+          isSaving = isSavingEditedProperty,
         )
       }
 

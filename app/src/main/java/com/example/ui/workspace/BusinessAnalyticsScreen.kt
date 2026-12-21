@@ -61,6 +61,8 @@ import com.example.ui.theme.AirPropFieldBg
 import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 @Composable
 fun BusinessAnalyticsScreen(
@@ -77,6 +79,7 @@ fun BusinessAnalyticsScreen(
   unreadNotificationCount: Int = 4,
   onNavigateToNotifications: () -> Unit = onNavigateToInvitations,
 ) {
+  val today = rememberCurrentDate()
   var dateRange by remember { mutableStateOf("This Month") }
   var dateMenuExpanded by remember { mutableStateOf(false) }
   var viewState by remember { mutableStateOf(ViewDisplayState.DATA) }
@@ -210,19 +213,29 @@ fun BusinessAnalyticsScreen(
           if (viewState != ViewDisplayState.DATA) {
             ViewStatePlaceholderCard(state = viewState, onRetry = { viewState = ViewDisplayState.DATA })
           } else {
-            val scaleFactor = if (leadSourceFilter == "All Sources" && employeeFilter == "All Employees" && statusFilter == "All Statuses") 1 else 2
-            val extraLeads = (leads.size - 3).coerceAtLeast(0)
-            val extraProps = (properties.size - 3).coerceAtLeast(0)
-            val extraVisits = (siteVisits.size - 3).coerceAtLeast(0)
+            val filteredLeads = leads.filter { lead ->
+              AirPropDateTime.isWithinDateRange(lead.createdAt, dateRange, today) &&
+                (leadSourceFilter == "All Sources" || lead.leadSource.equals(leadSourceFilter, ignoreCase = true)) &&
+                (employeeFilter == "All Employees" || lead.assignedAgent.equals(employeeFilter, ignoreCase = true))
+            }
+            val filteredProperties = properties.filter { property ->
+              AirPropDateTime.isWithinDateRange(property.createdAt, dateRange, today) &&
+                (employeeFilter == "All Employees" || property.assignedAgent.equals(employeeFilter, ignoreCase = true)) &&
+                (statusFilter == "All Statuses" || property.availabilityStatus.equals(statusFilter, ignoreCase = true))
+            }
+            val filteredVisits = siteVisits.filter { visit ->
+              AirPropDateTime.parseDate(visit.visitDate)?.let { AirPropDateTime.isWithinDateRange(it, dateRange, today) } == true &&
+                (employeeFilter == "All Employees" || visit.assignedAgent.equals(employeeFilter, ignoreCase = true))
+            }
 
             BusinessOverviewGridSection(
               periodLabel = dateRange,
-              totalLeads = (128 + extraLeads) / scaleFactor,
-              activeLeads = (74 + extraLeads) / scaleFactor,
-              totalProperties = (86 + extraProps) / scaleFactor,
-              activeProperties = (48 + extraProps) / scaleFactor,
-              scheduledVisits = (18 + extraVisits) / scaleFactor,
-              completedVisits = 14 / scaleFactor,
+              totalLeads = filteredLeads.size,
+              activeLeads = filteredLeads.count { it.pipelineStage !in listOf("Converted", "Lost") },
+              totalProperties = filteredProperties.size,
+              activeProperties = filteredProperties.count { it.availabilityStatus.equals("Available", ignoreCase = true) },
+              scheduledVisits = filteredVisits.count { it.status.equals("Scheduled", ignoreCase = true) || it.status.equals("Rescheduled", ignoreCase = true) },
+              completedVisits = filteredVisits.count { it.status.equals("Completed", ignoreCase = true) },
               onNavigateTransactions = onOpenTransactions,
             )
 

@@ -24,17 +24,15 @@
     <string name="forgot_password_q">Forgot Password?</string>
     <string name="login">Login</string>
     <string name="signing_in">Signing in…</string>
-    <string name="continue_to_dashboard">Continue to Dashboard</string>
     <string name="new_to_airprop">New to AirProp?</string>
     <string name="create_workspace_link">Create Workspace</string>
     <string name="encrypted_workspace_access">Encrypted Workspace Access</string>
-    <string name="copyright_footer">© 2026 AirProp • v2.4.0</string>
+    <string name="copyright_footer">© %1$d AirProp • v2.4.0</string>
     <string name="error_empty_fields_banner">Please enter your email and password to sign in.</string>
     <string name="error_email_required">Email address is required.</string>
     <string name="error_password_required">Password is required.</string>
     <string name="error_invalid_email">Please enter a valid email address.</string>
     <string name="error_incorrect_password">Incorrect password. Please try again.</string>
-    <string name="login_success_banner">Signed in successfully. Opening your AirProp workspace…</string>
 
     <string name="forgot_password_title">Forgot Password</string>
     <string name="forgot_password_subtitle">Enter your registered email address and we\'ll send you a secure link to reset your password.</string>

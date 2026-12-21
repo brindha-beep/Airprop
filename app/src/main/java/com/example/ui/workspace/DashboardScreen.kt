@@ -75,6 +75,8 @@ import com.example.ui.theme.AirPropSuccessBorder
 import com.example.ui.theme.AirPropSuccessText
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 @Composable
 fun DashboardScreen(
@@ -112,6 +114,7 @@ fun DashboardScreen(
   onNavigateToCommissionPayout: () -> Unit = onNavigateToTransactions,
   onNavigateToNotificationPreferences: () -> Unit = onNavigateToNotifications,
 ) {
+  val today = rememberCurrentDate()
   var dateRange by remember { mutableStateOf("This Month") }
   var dateMenuExpanded by remember { mutableStateOf(false) }
   var viewState by remember { mutableStateOf(ViewDisplayState.DATA) }
@@ -256,7 +259,7 @@ fun DashboardScreen(
               val firstName = (profile?.adminName ?: "Arjun Mehta").substringBefore(" ")
               Text("Good Morning, $firstName!", style = MaterialTheme.typography.headlineMedium, color = AirPropNavy)
               Spacer(modifier = Modifier.height(2.dp))
-              Text("Wednesday, Dec 9 • Workspace Overview", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+              Text("${AirPropDateTime.formatTodayWithWeekday()} • Workspace Overview", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
             }
             Surface(
               shape = RoundedCornerShape(999.dp),
@@ -349,18 +352,20 @@ fun DashboardScreen(
           if (viewState != ViewDisplayState.DATA) {
             ViewStatePlaceholderCard(state = viewState, onRetry = { viewState = ViewDisplayState.DATA })
           } else {
-            val extraLeads = (leads.size - 3).coerceAtLeast(0)
-            val extraProps = (properties.size - 3).coerceAtLeast(0)
-            val extraVisits = (siteVisits.size - 3).coerceAtLeast(0)
+            val rangeLeads = leads.filter { AirPropDateTime.isWithinDateRange(it.createdAt, dateRange, today) }
+            val rangeProperties = properties.filter { AirPropDateTime.isWithinDateRange(it.createdAt, dateRange, today) }
+            val rangeVisits = siteVisits.filter { visit ->
+              AirPropDateTime.parseDate(visit.visitDate)?.let { AirPropDateTime.isWithinDateRange(it, dateRange, today) } == true
+            }
 
             BusinessOverviewGridSection(
               periodLabel = dateRange,
-              totalLeads = 128 + extraLeads,
-              activeLeads = 74 + extraLeads,
-              totalProperties = 86 + extraProps,
-              activeProperties = 48 + extraProps,
-              scheduledVisits = 18 + extraVisits,
-              completedVisits = 14,
+              totalLeads = rangeLeads.size,
+              activeLeads = rangeLeads.count { it.pipelineStage !in listOf("Converted", "Lost") },
+              totalProperties = rangeProperties.size,
+              activeProperties = rangeProperties.count { it.availabilityStatus.equals("Available", ignoreCase = true) },
+              scheduledVisits = rangeVisits.count { it.status.equals("Scheduled", ignoreCase = true) || it.status.equals("Rescheduled", ignoreCase = true) },
+              completedVisits = rangeVisits.count { it.status.equals("Completed", ignoreCase = true) },
               onNavigatePartners = onNavigateToBuyers,
               onNavigateAgents = onNavigateToSellers,
               onNavigateAnalytics = onNavigateToAnalytics,
@@ -466,7 +471,7 @@ fun DashboardScreen(
                       modifier = Modifier.fillMaxWidth(),
                       horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                      Text("${visit.visitDate} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+                      Text("${AirPropDateTime.formatDateOrOriginal(visit.visitDate)} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                       Text(visit.assignedAgent, style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -514,9 +519,9 @@ fun DashboardScreen(
               if (activitiesEmptyPreview) {
                 ViewStatePlaceholderCard(state = ViewDisplayState.EMPTY, onRetry = { activitiesEmptyPreview = false })
               } else {
-                ActivityRowCard("RK", Color(0xFFDBEAFE), "New Lead Added", "Dec 9 • 10:48 AM", "Added Marcus Vance for 480 Pine St Penthouse", "By Rahul Kumar")
-                ActivityRowCard("ER", Color(0xFFD1FAE5), "Property Added", "Dec 9 • 10:15 AM", "Published Oakridge Villas Unit 4B (\$1.25M)", "By Elena Rostova")
-                ActivityRowCard("SL", Color(0xFFFEF3C7), "Site Visit Scheduled", "Dec 9 • 9:30 AM", "Booked viewing with Sophia Chen for The Meridian Loft 12A", "By Sara Lin")
+                ActivityRowCard("RK", Color(0xFFDBEAFE), "New Lead Added", "${AirPropDateTime.formatDate(today.minusDays(1))} • 10:48 AM", "Added Marcus Vance for 480 Pine St Penthouse", "By Rahul Kumar")
+                ActivityRowCard("ER", Color(0xFFD1FAE5), "Property Added", "${AirPropDateTime.formatDate(today.minusDays(1))} • 10:15 AM", "Published Oakridge Villas Unit 4B (\$1.25M)", "By Elena Rostova")
+                ActivityRowCard("SL", Color(0xFFFEF3C7), "Site Visit Scheduled", "${AirPropDateTime.formatDate(today.minusDays(1))} • 9:30 AM", "Booked viewing with Sophia Chen for The Meridian Loft 12A", "By Sara Lin")
               }
             }
 

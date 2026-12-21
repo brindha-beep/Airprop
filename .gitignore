@@ -15,5 +15,6 @@
 .cxx
 local.properties
 .env
+/backend/uploads/
 debug.keystore
 .android-preview/

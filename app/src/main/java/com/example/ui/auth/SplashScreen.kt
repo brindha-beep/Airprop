@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.AirPropBackgroundContainer
 import com.example.ui.components.AirPropLogoBox
+import com.example.util.AirPropDateTime
 import com.example.ui.theme.AirPropBlue
 import com.example.ui.theme.AirPropBorder
 import com.example.ui.theme.AirPropNavy
@@ -218,7 +219,7 @@ fun SplashScreen(
       }
       Spacer(modifier = Modifier.height(6.dp))
       Text(
-        text = stringResource(R.string.copyright_footer),
+        text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
         style = MaterialTheme.typography.bodySmall,
         color = AirPropTextSecondary,
         modifier = Modifier.padding(bottom = 10.dp),

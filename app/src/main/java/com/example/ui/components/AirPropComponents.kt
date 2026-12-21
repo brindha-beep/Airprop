@@ -745,13 +745,15 @@ fun AirPropTextField(
           )
         }
 
-        if (isPassword) {
+                       if (isPassword) {
           IconButton(
             onClick = { passwordVisible = !passwordVisible },
-            modifier = Modifier.size(36.dp).testTag("${testTag}_visibility"),
+            modifier = Modifier
+              .size(36.dp)
+              .testTag("${testTag}_visibility"),
           ) {
             Icon(
-              imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+              imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
               contentDescription = if (passwordVisible) "Hide password" else "Show password",
               tint = AirPropTextSecondary,
               modifier = Modifier.size(19.dp),

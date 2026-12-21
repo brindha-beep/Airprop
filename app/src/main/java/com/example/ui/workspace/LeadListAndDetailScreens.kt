@@ -106,6 +106,8 @@ import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextBody
 import com.example.ui.theme.AirPropTextPlaceholder
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 import kotlin.math.ceil
 
 private enum class LeadListPreviewState(val label: String) {
@@ -125,6 +127,7 @@ fun LeadListingScreen(
   onOpenLeadFollowUp: (Int) -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   var searchQuery by remember { mutableStateOf("") }
   var previewState by remember { mutableStateOf(LeadListPreviewState.ALL) }
   var statusFilter by remember { mutableStateOf("All Statuses") }
@@ -135,7 +138,7 @@ fun LeadListingScreen(
   var sortExpanded by remember { mutableStateOf(false) }
   var currentPage by remember { mutableIntStateOf(1) }
 
-  val filteredLeads = remember(leads, searchQuery, statusFilter, sourceFilter, employeeFilter, dateFilter, sortOrder) {
+  val filteredLeads = remember(leads, searchQuery, statusFilter, sourceFilter, employeeFilter, dateFilter, sortOrder, today) {
     val filtered = leads.filter { lead ->
       val q = searchQuery.trim()
       val matchesSearch = q.isBlank() ||
@@ -150,7 +153,7 @@ fun LeadListingScreen(
       val matchesEmployee = employeeFilter == "All Employees" || lead.assignedAgent.equals(employeeFilter, ignoreCase = true)
       val matchesDate = when (dateFilter) {
         "Overdue Only" -> lead.isOverdue
-        "Dec 2026" -> true
+        "This Month", "Last 30 Days" -> AirPropDateTime.isWithinDateRange(lead.createdAt, dateFilter, today)
         else -> true
       }
       matchesSearch && matchesStatus && matchesSource && matchesEmployee && matchesDate
@@ -328,7 +331,7 @@ fun LeadListingScreen(
               )
               CompactFilterDropdown(
                 value = dateFilter,
-                options = listOf("All Dates", "Dec 2026", "Overdue Only"),
+                options = listOf("All Dates", "This Month", "Last 30 Days", "Overdue Only"),
                 onSelected = { dateFilter = it; currentPage = 1 },
                 modifier = Modifier.weight(1f),
               )
@@ -809,7 +812,7 @@ fun LeadDetailsScreen(
             LeadDetailKeyValueRow(Icons.Outlined.LocationOn, "Preferred Location", lead.preferredLocation)
             LeadDetailKeyValueRow(Icons.Outlined.Apartment, "Requirements", lead.requirements.ifBlank { lead.preferredPropertyType })
             LeadDetailKeyValueRow(Icons.Outlined.Public, "Lead Source", lead.leadSource)
-            LeadDetailKeyValueRow(Icons.Outlined.Badge, "Assigned Employee", "${lead.assignedAgent} • ${lead.assignedDateLabel.substringBefore(",")}")
+            LeadDetailKeyValueRow(Icons.Outlined.Badge, "Assigned Employee", "${lead.assignedAgent} • ${AirPropDateTime.formatDateOrOriginal(lead.assignedDateLabel)}")
             LeadDetailKeyValueRow(Icons.Outlined.VerifiedUser, "Lead Owner", lead.leadOwner)
             LeadDetailKeyValueRow(
               icon = Icons.Outlined.PersonOutline,
@@ -1090,7 +1093,7 @@ fun LeadDetailsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                   Text("Previous Employee", style = MaterialTheme.typography.labelSmall, color = AirPropTextSecondary)
                   Text(latest?.previousAssignee ?: "Priya Nair", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AirPropNavy)
-                  Text("Assigned: Dec 2, 2026", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+                  Text("Assigned: ${lead.assignedDateLabel}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                   Text("Current Employee", style = MaterialTheme.typography.labelSmall, color = AirPropTextSecondary)

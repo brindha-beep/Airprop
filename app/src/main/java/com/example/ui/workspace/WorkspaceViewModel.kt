@@ -3,11 +3,13 @@ package com.example.ui.workspace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AirPropRepository
+import com.example.data.AirPropApiException
 import com.example.data.BranchEntity
 import com.example.data.CompanyProfileEntity
 import com.example.data.LeadEntity
 import com.example.data.PropertyEntity
 import com.example.data.SiteVisitEntity
+import com.example.util.AirPropDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +56,7 @@ data class AddPropertyFormState(
 data class ScheduleVisitFormState(
   val selectedLeadId: Int? = null,
   val selectedPropertyId: Int? = null,
-  val visitDate: String = "12 / 10 / 2026",
+  val visitDate: String = "",
   val visitTime: String = "02:30 PM",
   val assignedAgent: String = "Rahul Kumar",
   val visitType: String = "In-person",
@@ -93,9 +95,15 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
   private val _statusMessage = MutableStateFlow<String?>(null)
   val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+  private val _isSavingCompanyProfile = MutableStateFlow(false)
+  val isSavingCompanyProfile: StateFlow<Boolean> = _isSavingCompanyProfile.asStateFlow()
+
+  private val _isSavingProperty = MutableStateFlow(false)
+  val isSavingProperty: StateFlow<Boolean> = _isSavingProperty.asStateFlow()
+
   init {
     viewModelScope.launch {
-      repository.ensureSeeded()
+      if (!repository.hasRemoteApi) repository.ensureSeeded()
     }
   }
 
@@ -161,8 +169,11 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
       _propertyForm.update { it.copy(currentStep = it.currentStep + 1) }
     } else {
       viewModelScope.launch {
-        repository.saveProperty(
-          PropertyEntity(
+        if (_isSavingProperty.value) return@launch
+        _isSavingProperty.value = true
+        try {
+          repository.saveProperty(
+            PropertyEntity(
             title = form.title.trim(),
             propertyType = form.propertyType,
             listingType = form.listingType,
@@ -177,11 +188,16 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
             photoUrisCsv = form.photoUris.joinToString(","),
             priceDisplay = form.priceDisplay.ifBlank { "$1,250,000" },
             availabilityStatus = form.availabilityStatus,
-          ),
-        )
-        _propertyForm.value = AddPropertyFormState()
-        _statusMessage.value = "Property listing created."
-        onSaved()
+            ),
+          )
+          _propertyForm.value = AddPropertyFormState()
+          _statusMessage.value = "Property listing created."
+          onSaved()
+        } catch (error: AirPropApiException) {
+          _statusMessage.value = "Could not create property: ${error.message}"
+        } finally {
+          _isSavingProperty.value = false
+        }
       }
     }
   }
@@ -205,12 +221,15 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
     val chosenLead = leadList.firstOrNull { it.id == form.selectedLeadId } ?: leadList.firstOrNull()
     val chosenProperty = propertyList.firstOrNull { it.id == form.selectedPropertyId } ?: propertyList.firstOrNull()
 
-    if (chosenLead == null || chosenProperty == null || form.visitDate.isBlank() || form.visitTime.isBlank()) {
+    if (chosenLead == null || chosenProperty == null || form.visitTime.isBlank() ||
+      (form.visitDate.isNotBlank() && AirPropDateTime.parseDate(form.visitDate) == null)
+    ) {
       _visitForm.update { it.copy(errorMessage = "Please select a lead, property, date, and time.") }
       return
     }
 
     viewModelScope.launch {
+      val visitDate = AirPropDateTime.parseDate(form.visitDate)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       repository.saveSiteVisit(
         SiteVisitEntity(
           leadId = chosenLead.id,
@@ -219,7 +238,7 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
           propertyId = chosenProperty.id,
           propertyTitle = chosenProperty.title,
           propertySummary = "${chosenProperty.neighborhood} • ${chosenProperty.bedrooms}",
-          visitDate = form.visitDate.trim(),
+          visitDate = visitDate,
           visitTime = form.visitTime.trim(),
           assignedAgent = form.assignedAgent,
           visitType = form.visitType,
@@ -236,8 +255,31 @@ class WorkspaceViewModel(private val repository: AirPropRepository) : ViewModel(
 
   fun updateCompanyProfile(updated: CompanyProfileEntity, message: String = "Company profile updated.") {
     viewModelScope.launch {
-      repository.saveCompanyProfile(updated)
-      _statusMessage.value = message
+      if (_isSavingCompanyProfile.value) return@launch
+      _isSavingCompanyProfile.value = true
+      try {
+        repository.saveCompanyProfile(updated)
+        _statusMessage.value = message
+      } catch (error: AirPropApiException) {
+        _statusMessage.value = "Could not save company profile: ${error.message}"
+      } finally {
+        _isSavingCompanyProfile.value = false
+      }
+    }
+  }
+
+  fun deleteCompanyLogo() {
+    viewModelScope.launch {
+      if (_isSavingCompanyProfile.value) return@launch
+      _isSavingCompanyProfile.value = true
+      try {
+        repository.deleteCompanyLogo()
+        _statusMessage.value = "Company logo deleted."
+      } catch (error: AirPropApiException) {
+        _statusMessage.value = "Could not delete company logo: ${error.message}"
+      } finally {
+        _isSavingCompanyProfile.value = false
+      }
     }
   }
 

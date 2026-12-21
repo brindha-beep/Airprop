@@ -2,10 +2,13 @@ package com.example.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.util.AirPropDateTime
+import java.util.UUID
 
 @Entity(tableName = "leads")
 data class LeadEntity(
   @PrimaryKey(autoGenerate = true) val id: Int = 0,
+  val remoteId: String = UUID.randomUUID().toString(),
   val fullName: String,
   val mobileNumber: String,
   val email: String,
@@ -22,15 +25,16 @@ data class LeadEntity(
   val requirements: String = "3BHK Apartment • 1,650+ sq ft",
   val leadOwner: String = "Arjun Mehta",
   val relatedBuyerInfo: String = "",
-  val lastActivityLabel: String = "Dec 10",
-  val nextFollowUpLabel: String = "Next: Dec 14",
+  val lastActivityLabel: String = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}",
+  val nextFollowUpLabel: String = "Next: ${AirPropDateTime.formatDateDaysFromToday(1)}",
   val isOverdue: Boolean = false,
-  val assignedDateLabel: String = "Dec 5, 2026",
+  val assignedDateLabel: String = AirPropDateTime.formatToday(),
 )
 
 @Entity(tableName = "properties")
 data class PropertyEntity(
   @PrimaryKey(autoGenerate = true) val id: Int = 0,
+  val remoteId: String = UUID.randomUUID().toString(),
   val title: String,
   val propertyType: String,
   val listingType: String,
@@ -68,6 +72,7 @@ data class PropertyEntity(
 @Entity(tableName = "site_visits")
 data class SiteVisitEntity(
   @PrimaryKey(autoGenerate = true) val id: Int = 0,
+  val remoteId: String = UUID.randomUUID().toString(),
   val leadId: Int,
   val leadName: String,
   val leadPhone: String,
@@ -118,7 +123,7 @@ data class CompanyProfileEntity(
   val workspaceStatus: String,
   val accountPlan: String,
   val registrationType: String = "RERA & GSTIN",
-  val yearEstablished: String = "2018",
+  val yearEstablished: String = "",
   val teamSize: String = "15–50 Employees",
   val selectedPlan: String = "Growth",
   val billingCycle: String = "Monthly",
@@ -151,6 +156,7 @@ data class ChannelPartnerEntity(
   val verificationStatus: String,
   val inviteStatus: String,
   val isActive: Boolean = true,
+  val photoUri: String = "",
 )
 
 @Entity(tableName = "independent_agents")
@@ -199,6 +205,18 @@ data class TeamMemberInviteEntity(
   val role: String,
   val reportingManager: String,
   val status: String,
+)
+
+@Entity(tableName = "employees")
+data class EmployeeEntity(
+  @PrimaryKey val email: String,
+  val fullName: String,
+  val phone: String = "",
+  val department: String,
+  val role: String,
+  val reportingManager: String = "",
+  val photoUri: String = "",
+  val status: String = "Active",
 )
 
 @Entity(tableName = "verification_documents")
@@ -268,6 +286,7 @@ data class BuyerEntity(
   val interestedPropertyTitle: String = "The Meridian Loft 12A",
   val interestedPropertyMeta: String = "Bandra West • ₹3.25 Cr",
   val interestedPropertyStatus: String = "Shortlisted • Visit Completed",
+  val profilePhotoUri: String = "",
   val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -285,6 +304,7 @@ data class SellerEntity(
   val assignedAgent: String = "Rahul Kumar",
   val verificationStatus: String = "Verified",
   val mandateNotes: String = "",
+  val profilePhotoUri: String = "",
   val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -346,7 +366,7 @@ data class VisitFeedbackEntity(
   val suitability: String,
   val customerComments: String,
   val additionalNotes: String = "",
-  val submittedAtLabel: String = "Dec 14, 2026",
+  val submittedAtLabel: String = AirPropDateTime.formatToday(),
   val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -366,6 +386,7 @@ data class VisitFollowUpEntity(
 @Entity(tableName = "transactions")
 data class TransactionEntity(
   @PrimaryKey(autoGenerate = true) val id: Int = 0,
+  val remoteId: String = UUID.randomUUID().toString(),
   val txnCode: String,
   val dateLabel: String,
   val propertyId: Int,

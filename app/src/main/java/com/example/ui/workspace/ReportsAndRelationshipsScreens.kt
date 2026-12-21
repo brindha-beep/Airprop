@@ -68,6 +68,8 @@ import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropSuccess
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // 7. Lead Conversion Report Screen
 @Composable
@@ -76,28 +78,20 @@ fun LeadConversionReportScreen(
   onBackClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   var selectedPeriod by remember { mutableStateOf("This Month") }
   var periodMenuExpanded by remember { mutableStateOf(false) }
 
-  val extraNew = (leads.count { it.pipelineStage.equals("New", ignoreCase = true) || it.pipelineStage.equals("New Lead", ignoreCase = true) } - 1).coerceAtLeast(0)
-  val extraContacted = (leads.count { it.pipelineStage.equals("Contacted", ignoreCase = true) } - 1).coerceAtLeast(0)
-  val extraQualified = (leads.count { it.pipelineStage.equals("Qualified", ignoreCase = true) } - 1).coerceAtLeast(0)
-  val extraConverted = (leads.count { it.pipelineStage.equals("Converted", ignoreCase = true) } - 1).coerceAtLeast(0)
-  val extraLost = leads.count { it.pipelineStage.equals("Lost", ignoreCase = true) }
-
-  val periodMultiplier = when (selectedPeriod) {
-    "Last 30 Days" -> 1.0f
-    "This Quarter" -> 2.4f
-    "Year to Date" -> 4.2f
-    else -> 1.0f
+  val periodLeads = leads.filter { AirPropDateTime.isWithinDateRange(it.createdAt, selectedPeriod, today) }
+  val newCount = periodLeads.count {
+    it.pipelineStage.equals("New", ignoreCase = true) || it.pipelineStage.equals("New Lead", ignoreCase = true)
   }
-
-  val newCount = ((82 * periodMultiplier).toInt()) + extraNew
-  val contactedCount = ((54 * periodMultiplier).toInt()) + extraContacted
-  val qualifiedCount = ((42 * periodMultiplier).toInt()) + extraQualified
-  val convertedCount = ((42 * periodMultiplier).toInt()) + extraConverted
-  val lostCount = ((28 * periodMultiplier).toInt()) + extraLost
-  val totalCount = (newCount + contactedCount + qualifiedCount + convertedCount + lostCount).coerceAtLeast(1)
+  val contactedCount = periodLeads.count { it.pipelineStage.equals("Contacted", ignoreCase = true) }
+  val convertedCount = periodLeads.count { it.pipelineStage.equals("Converted", ignoreCase = true) }
+  val lostCount = periodLeads.count { it.pipelineStage.equals("Lost", ignoreCase = true) }
+  val qualifiedCount = periodLeads.size - newCount - contactedCount - convertedCount - lostCount
+  val totalCount = periodLeads.size
+  val funnelTotal = totalCount.coerceAtLeast(1)
 
   Scaffold(
     topBar = {
@@ -161,15 +155,15 @@ fun LeadConversionReportScreen(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            FunnelBarRow("New Leads", newCount, totalCount, AirPropNavy, AirPropNavy)
+            FunnelBarRow("New Leads", newCount, funnelTotal, AirPropNavy, AirPropNavy)
             Spacer(modifier = Modifier.height(8.dp))
-            FunnelBarRow("Contacted Leads", contactedCount, totalCount, AirPropBlue, AirPropNavy)
+            FunnelBarRow("Contacted Leads", contactedCount, funnelTotal, AirPropBlue, AirPropNavy)
             Spacer(modifier = Modifier.height(8.dp))
-            FunnelBarRow("Qualified Leads", qualifiedCount, totalCount, AirPropBlue, AirPropNavy)
+            FunnelBarRow("Qualified Leads", qualifiedCount, funnelTotal, AirPropBlue, AirPropNavy)
             Spacer(modifier = Modifier.height(8.dp))
-            FunnelBarRow("Converted Leads", convertedCount, totalCount, AirPropSuccess, AirPropSuccess)
+            FunnelBarRow("Converted Leads", convertedCount, funnelTotal, AirPropSuccess, AirPropSuccess)
             Spacer(modifier = Modifier.height(8.dp))
-            FunnelBarRow("Lost Leads", lostCount, totalCount, AirPropError, AirPropError)
+            FunnelBarRow("Lost Leads", lostCount, funnelTotal, AirPropError, AirPropError)
           }
         }
       }

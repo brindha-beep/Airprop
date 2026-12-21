@@ -101,6 +101,8 @@ import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextBody
 import com.example.ui.theme.AirPropTextPlaceholder
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // 5. Partner Verification Screen
 @Composable
@@ -112,6 +114,7 @@ fun PartnerVerificationScreen(
   onDecisionSubmit: (ChannelPartnerEntity, String, String) -> Unit,
   onSelectPartnerTab: (PartnerNavTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   if (partner == null) return
   var selectedStage by remember(partner) { mutableStateOf(partner.verificationStatus) }
   var remarks by remember { mutableStateOf("RERA & PAN verified. Please upload a clearer GSTIN certificate copy.") }
@@ -289,9 +292,9 @@ fun PartnerVerificationScreen(
           AirPropCard(contentPadding = PaddingValues(16.dp)) {
             Text("Verification History", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AirPropNavy)
             Spacer(modifier = Modifier.height(12.dp))
-            HistoryMiniBox("Requires Additional Info", "By Arjun Mehta • GSTIN copy unclear", "Dec 7, 2026")
+            HistoryMiniBox("Requires Additional Info", "By Arjun Mehta • GSTIN copy unclear", AirPropDateTime.formatDate(today.minusDays(12)))
             Spacer(modifier = Modifier.height(10.dp))
-            HistoryMiniBox("Documents Submitted", "Uploaded by ${partner.fullName}", "Dec 6, 2026")
+            HistoryMiniBox("Documents Submitted", "Uploaded by ${partner.fullName}", AirPropDateTime.formatDate(today.minusDays(13)))
           }
         }
       }
@@ -605,6 +608,7 @@ fun IndependentAgentProfileScreen(
   onInviteClick: (Int) -> Unit,
   onSelectPartnerTab: (PartnerNavTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   if (agent == null) return
 
   Scaffold(
@@ -684,9 +688,9 @@ fun IndependentAgentProfileScreen(
               Text("View All", style = MaterialTheme.typography.labelMedium, color = AirPropBlue)
             }
             Spacer(modifier = Modifier.height(12.dp))
-            PartnershipMiniBox("Harborview Realty", "Since Dec 1, 2026 • 12 Deals")
+            PartnershipMiniBox("Harborview Realty", "Since ${AirPropDateTime.formatDate(today.minusDays(18))} • 12 Deals")
             Spacer(modifier = Modifier.height(10.dp))
-            PartnershipMiniBox("Crestline Advisors", "Since Aug 14, 2026 • 9 Deals")
+            PartnershipMiniBox("Crestline Advisors", "Since ${AirPropDateTime.formatDate(today.minusDays(127))} • 9 Deals")
           }
         }
       }

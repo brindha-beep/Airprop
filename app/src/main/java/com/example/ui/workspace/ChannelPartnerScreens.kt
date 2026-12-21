@@ -83,6 +83,8 @@ import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextBody
 import com.example.ui.theme.AirPropTextPlaceholder
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // 1. Channel Partner Listing Screen
 @Composable
@@ -429,6 +431,7 @@ fun PartnerProfileScreen(
   onSelectPartnerTab: (PartnerNavTab) -> Unit,
   onOpenRelationships: () -> Unit = onOpenInvitations,
 ) {
+  val today = rememberCurrentDate()
   if (partner == null) return
 
   Scaffold(
@@ -533,7 +536,7 @@ fun PartnerProfileScreen(
             Spacer(modifier = Modifier.height(10.dp))
             AssociatedCompanyBox(
               name = "Crestline Advisors",
-              meta = "Isolated Tenant Scope • Joined Oct 4, 2026",
+              meta = "Isolated Tenant Scope • Joined ${AirPropDateTime.formatDate(today.minusDays(76))}",
               highlight = null,
             )
           }
@@ -549,11 +552,11 @@ fun PartnerProfileScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            TimelineBox("Referred Lead: Ananya Sharma", "Assigned to Rahul Kumar • The Meridian Loft 12A", "Dec 9")
+            TimelineBox("Referred Lead: Ananya Sharma", "Assigned to Rahul Kumar • The Meridian Loft 12A", AirPropDateTime.formatDate(today.minusDays(10)))
             Spacer(modifier = Modifier.height(10.dp))
-            TimelineBox("RERA & GSTIN Approved", "Verified by Arjun Mehta (Company Admin)", "Nov 20")
+            TimelineBox("RERA & GSTIN Approved", "Verified by Arjun Mehta (Company Admin)", AirPropDateTime.formatDate(today.minusDays(29)))
             Spacer(modifier = Modifier.height(10.dp))
-            TimelineBox("BYO Invitation Accepted", "Joined Harborview Realty workspace", "Nov 18")
+            TimelineBox("BYO Invitation Accepted", "Joined Harborview Realty workspace", AirPropDateTime.formatDate(today.minusDays(31)))
           }
         }
       }

@@ -15,9 +15,10 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class SessionState(
   val isAuthenticated: Boolean = false,
   val rememberMe: Boolean = false,
-  val savedEmail: String = "elena@harborviewrealty.com",
-  val registeredEmail: String = "elena@harborviewrealty.com",
-  val registeredPassword: String = "HarborView#2026",
+  val savedEmail: String = "",
+  val registeredEmail: String = "",
+  val registeredPassword: String = "",
+  val accessToken: String = "",
 )
 
 class SessionPreferences internal constructor(
@@ -31,36 +32,45 @@ class SessionPreferences internal constructor(
     val SAVED_EMAIL = stringPreferencesKey("saved_email")
     val REGISTERED_EMAIL = stringPreferencesKey("registered_email")
     val REGISTERED_PASSWORD = stringPreferencesKey("registered_password")
+    val ACCESS_TOKEN = stringPreferencesKey("access_token")
   }
 
   val sessionFlow: Flow<SessionState> = dataStore.data.map { prefs ->
     SessionState(
       isAuthenticated = prefs[Keys.IS_AUTHENTICATED] ?: false,
       rememberMe = prefs[Keys.REMEMBER_ME] ?: false,
-      savedEmail = prefs[Keys.SAVED_EMAIL] ?: "elena@harborviewrealty.com",
-      registeredEmail = prefs[Keys.REGISTERED_EMAIL] ?: "elena@harborviewrealty.com",
-      registeredPassword = prefs[Keys.REGISTERED_PASSWORD] ?: "HarborView#2026",
+      savedEmail = prefs[Keys.SAVED_EMAIL].orEmpty(),
+      registeredEmail = prefs[Keys.REGISTERED_EMAIL].orEmpty(),
+      registeredPassword = prefs[Keys.REGISTERED_PASSWORD].orEmpty(),
+      accessToken = prefs[Keys.ACCESS_TOKEN].orEmpty(),
     )
   }
 
-  suspend fun setAuthenticated(authenticated: Boolean, rememberMe: Boolean, email: String) {
+  suspend fun setAuthenticated(authenticated: Boolean, rememberMe: Boolean, email: String, accessToken: String? = null) {
     dataStore.edit { prefs ->
       prefs[Keys.IS_AUTHENTICATED] = authenticated
       prefs[Keys.REMEMBER_ME] = rememberMe
       if (rememberMe) {
         prefs[Keys.SAVED_EMAIL] = email
       }
+      if (accessToken != null) prefs[Keys.ACCESS_TOKEN] = accessToken
+      if (!authenticated) prefs.remove(Keys.ACCESS_TOKEN)
     }
   }
 
-  suspend fun registerAdminCredentials(email: String, password: String) {
+  suspend fun registerAdminCredentials(email: String, password: String, accessToken: String? = null) {
     dataStore.edit { prefs ->
       prefs[Keys.REGISTERED_EMAIL] = email
       prefs[Keys.REGISTERED_PASSWORD] = password
       prefs[Keys.SAVED_EMAIL] = email
       prefs[Keys.IS_AUTHENTICATED] = true
       prefs[Keys.REMEMBER_ME] = true
+      if (accessToken != null) prefs[Keys.ACCESS_TOKEN] = accessToken
     }
+  }
+
+  suspend fun saveAccessToken(token: String) {
+    dataStore.edit { prefs -> prefs[Keys.ACCESS_TOKEN] = token }
   }
 
   suspend fun updatePassword(email: String, newPassword: String) {

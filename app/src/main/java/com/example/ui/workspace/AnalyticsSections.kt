@@ -70,6 +70,8 @@ import com.example.ui.theme.AirPropSuccessBorder
 import com.example.ui.theme.AirPropSuccessText
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 enum class ViewDisplayState(val label: String) {
   DATA("Data"),
@@ -305,14 +307,12 @@ fun AnalyticsChartsBundle(
   onOpenPropertyInventoryReport: () -> Unit = {},
   onOpenTransactions: () -> Unit = {},
 ) {
-  val monthlyPoints = listOf(
-    MonthlyLeadPoint("Jul", 16, 10, 2),
-    MonthlyLeadPoint("Aug", 19, 12, 3),
-    MonthlyLeadPoint("Sep", 21, 13, 3),
-    MonthlyLeadPoint("Oct", 20, 11, 3),
-    MonthlyLeadPoint("Nov", 24, 12, 4),
-    MonthlyLeadPoint("Dec", 28, 16, 5),
-  )
+  val today = rememberCurrentDate()
+  val monthValues = listOf(16 to 10, 19 to 12, 21 to 13, 20 to 11, 24 to 12, 28 to 16)
+  val monthlyPoints = monthValues.mapIndexed { index, (leads, conversions) ->
+    val month = today.minusMonths((monthValues.lastIndex - index).toLong())
+    MonthlyLeadPoint(AirPropDateTime.formatShortMonth(month), leads, conversions, index + 2)
+  }
 
   Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     MonthlyLeadGenerationCard(

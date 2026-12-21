@@ -2,11 +2,13 @@ package com.example.ui.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AirPropApiException
 import com.example.data.AirPropRepository
 import com.example.data.ChannelPartnerEntity
 import com.example.data.IndependentAgentEntity
 import com.example.data.InvitationEntity
 import com.example.data.VerificationDocumentEntity
+import com.example.util.AirPropDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,17 +90,29 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
     _selectedAgentId.value = agentId
   }
 
+  private suspend fun persistProfile(action: suspend () -> Unit): Boolean {
+    return try {
+      action()
+      true
+    } catch (error: AirPropApiException) {
+      _statusMessage.value = "Could not save profile: ${error.message}"
+      false
+    }
+  }
+
   fun togglePartnerActive(partner: ChannelPartnerEntity) {
     viewModelScope.launch {
-      repository.updateChannelPartner(partner.copy(isActive = !partner.isActive))
-      _statusMessage.value = if (partner.isActive) "${partner.fullName} deactivated." else "${partner.fullName} reactivated."
+      if (persistProfile { repository.updateChannelPartner(partner.copy(isActive = !partner.isActive)) }) {
+        _statusMessage.value = if (partner.isActive) "${partner.fullName} deactivated." else "${partner.fullName} reactivated."
+      }
     }
   }
 
   fun updateVerificationDecision(partner: ChannelPartnerEntity, newStatus: String, remarks: String) {
     viewModelScope.launch {
-      repository.updateChannelPartner(partner.copy(verificationStatus = newStatus))
-      _statusMessage.value = "${partner.fullName} marked as $newStatus."
+      if (persistProfile { repository.updateChannelPartner(partner.copy(verificationStatus = newStatus)) }) {
+        _statusMessage.value = "${partner.fullName} marked as $newStatus."
+      }
     }
   }
 
@@ -128,6 +142,8 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
     }
     viewModelScope.launch {
       val name = f.fullName.trim()
+      val expiryDays = 7L
+      val sentDate = AirPropDateTime.formatToday()
       val initials = name.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString("").ifBlank { "BP" }
       repository.sendInvitation(
         InvitationEntity(
@@ -141,12 +157,13 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
           assignedProjectScope = "All Active Projects",
           invitationNote = f.message.trim(),
           status = "Pending",
-          sentDate = "Dec 14, 2026",
-          statusDateLabel = "Expires: Dec 21, 2026",
+          sentDate = sentDate,
+          statusDateLabel = "Expires: ${AirPropDateTime.formatDate(AirPropDateTime.today().plusDays(expiryDays))}",
         ),
       )
-      repository.saveChannelPartner(
-        ChannelPartnerEntity(
+      val saved = persistProfile {
+        repository.saveChannelPartner(
+          ChannelPartnerEntity(
           partnerCode = "#CP-${(1200..1999).random()}",
           initials = initials,
           avatarColorHex = 0xFF1B64C2L,
@@ -159,11 +176,13 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
           reraId = "Pending",
           city = "Mumbai, MH",
           associatedCompaniesSummary = "Harborview Realty",
-          joinedDate = "Dec 14, 2026",
+          joinedDate = sentDate,
           verificationStatus = "Pending",
           inviteStatus = "Pending",
-        ),
-      )
+          ),
+        )
+      }
+      if (!saved) return@launch
       _byoInviteForm.value = ByoInviteFormState()
       _statusMessage.value = "Invitation sent to $name."
       onSent()
@@ -172,11 +191,12 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
 
   fun resendInvitation(invitation: InvitationEntity) {
     viewModelScope.launch {
+      val expiryDays = invitation.inviteExpiry.filter(Char::isDigit).toLongOrNull() ?: 7L
       repository.updateInvitation(
         invitation.copy(
           status = "Pending",
-          sentDate = "Dec 14, 2026",
-          statusDateLabel = "Expires: Dec 21, 2026",
+          sentDate = AirPropDateTime.formatToday(),
+          statusDateLabel = "Expires: ${AirPropDateTime.formatDate(AirPropDateTime.today().plusDays(expiryDays))}",
         ),
       )
       _statusMessage.value = "Invitation resent to ${invitation.recipientName}."
@@ -188,7 +208,7 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
       repository.updateInvitation(
         invitation.copy(
           status = "Cancelled",
-          statusDateLabel = "Cancelled: Dec 14, 2026",
+          statusDateLabel = "Cancelled: ${AirPropDateTime.formatToday()}",
         ),
       )
       _statusMessage.value = "Invitation cancelled."
@@ -202,6 +222,8 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
   fun sendCompanyPartnershipInvite(agent: IndependentAgentEntity, onSent: () -> Unit) {
     val f = _partnershipInviteForm.value
     viewModelScope.launch {
+      val expiryDays = f.inviteExpiry.filter(Char::isDigit).toLongOrNull() ?: 7L
+      val sentDate = AirPropDateTime.formatToday()
       repository.sendInvitation(
         InvitationEntity(
           recipientName = agent.fullName,
@@ -214,8 +236,8 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
           assignedProjectScope = f.projectScope,
           invitationNote = f.note,
           status = "Pending",
-          sentDate = "Dec 14, 2026",
-          statusDateLabel = "Expires in ${f.inviteExpiry}",
+          sentDate = sentDate,
+          statusDateLabel = "Expires: ${AirPropDateTime.formatDate(AirPropDateTime.today().plusDays(expiryDays))}",
         ),
       )
       _statusMessage.value = "Partnership invite sent to ${agent.fullName}."
@@ -240,8 +262,9 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
     viewModelScope.launch {
       val name = f.fullName.trim()
       val initials = name.split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString("").ifBlank { "IA" }
-      repository.registerIndependentAgent(
-        IndependentAgentEntity(
+      val saved = persistProfile {
+        repository.registerIndependentAgent(
+          IndependentAgentEntity(
           agentCode = "#IA-${(2100..2999).random()}",
           initials = initials,
           avatarColorHex = 0xFF13345DL,
@@ -256,8 +279,10 @@ class PartnersViewModel(private val repository: AirPropRepository) : ViewModel()
           reraId = "A51900099120",
           phone = f.phone.trim(),
           photoUri = f.photoUri,
-        ),
-      )
+          ),
+        )
+      }
+      if (!saved) return@launch
       _agentRegForm.value = AgentRegistrationFormState()
       _statusMessage.value = "Independent agent registration submitted."
       onRegistered()

@@ -81,6 +81,8 @@ import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropRequiredRed
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // 3. Edit Lead Screen
 @Composable
@@ -344,7 +346,7 @@ fun AssignLeadScreen(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                   Text("Assigned Date", style = MaterialTheme.typography.labelSmall, color = AirPropTextSecondary)
-                  Text(lead.assignedDateLabel, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = AirPropNavy)
+                  Text(AirPropDateTime.formatDateOrOriginal(lead.assignedDateLabel), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = AirPropNavy)
                 }
               }
             }
@@ -405,12 +407,12 @@ fun AssignLeadScreen(
                 Column(modifier = Modifier.weight(1f)) {
                   Text("Previous Assignee", style = MaterialTheme.typography.labelSmall, color = AirPropTextSecondary)
                   Text(latest?.previousAssignee ?: "Priya Nair", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AirPropNavy)
-                  Text("Dec 2, 2026", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+                  Text("Assigned: ${AirPropDateTime.formatDateOrOriginal(latest?.dateLabel ?: lead.assignedDateLabel)}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                   Text("Current Assignee", style = MaterialTheme.typography.labelSmall, color = AirPropTextSecondary)
                   Text(lead.assignedAgent, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AirPropBlue)
-                  Text(lead.assignedDateLabel, style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+                  Text(AirPropDateTime.formatDateOrOriginal(lead.assignedDateLabel), style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                 }
               }
             }
@@ -427,7 +429,7 @@ fun AssignLeadScreen(
                   Column(modifier = Modifier.padding(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                       Text("${entry.previousAssignee} → ${entry.currentAssignee}", style = MaterialTheme.typography.labelLarge, color = AirPropNavy)
-                      Text(entry.dateLabel, style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+                      Text(AirPropDateTime.formatDateOrOriginal(entry.dateLabel), style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(entry.reason, style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
@@ -576,6 +578,7 @@ fun FollowUpManagementScreen(
   onBackClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   if (lead == null) return
   var queueFilter by remember { mutableStateOf("All") }
 
@@ -624,10 +627,10 @@ fun FollowUpManagementScreen(
             AirPropCardHeader(icon = Icons.Outlined.EventAvailable, title = "Schedule Follow-up")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
               AirPropTextField(
-                value = formState.date,
+                value = formState.date.ifBlank { AirPropDateTime.formatDate(today) },
                 onValueChange = { v -> onUpdateForm { it.copy(date = v) } },
                 label = "Date",
-                placeholder = "12/14/2026",
+                placeholder = AirPropDateTime.formatDate(today),
                 required = true,
                 modifier = Modifier.weight(1f),
               )

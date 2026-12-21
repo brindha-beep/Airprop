@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SquareFoot
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -95,6 +96,7 @@ fun AddPropertyScreen(
   onCancel: () -> Unit,
   onBackClick: () -> Unit,
   onSelectTab: (WorkspaceTab) -> Unit,
+  isSaving: Boolean = false,
 ) {
   var tagsMenuExpanded by remember { mutableStateOf(false) }
   val availableTags = listOf("Sea View", "Ready to Move", "Corner Unit", "Furnished", "Private Terrace", "Smart Home")
@@ -508,8 +510,24 @@ fun AddPropertyScreen(
               testTag = "property_cancel_button",
             )
             AirPropPrimaryButton(
-              text = if (formState.currentStep < 4) stringResource(R.string.next_step) else "Save Property",
+              text = when {
+                isSaving -> "Uploading & Saving..."
+                formState.currentStep < 4 -> stringResource(R.string.next_step)
+                else -> "Save Property"
+              },
+              enabled = !isSaving,
               onClick = onNextOrSave,
+              leadingContent = if (isSaving) {
+                {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    strokeWidth = 2.dp,
+                  )
+                }
+              } else {
+                null
+              },
               trailingContent = if (formState.currentStep < 4) {
                 {
                   Icon(

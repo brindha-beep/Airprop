@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -21,6 +22,18 @@ interface AirPropDao {
   @Update
   suspend fun updateLead(lead: LeadEntity)
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertLeads(leads: List<LeadEntity>)
+
+  @Query("DELETE FROM leads")
+  suspend fun clearLeads()
+
+  @Transaction
+  suspend fun replaceLeads(leads: List<LeadEntity>) {
+    clearLeads()
+    if (leads.isNotEmpty()) insertLeads(leads)
+  }
+
   @Query("DELETE FROM leads WHERE id = :id")
   suspend fun deleteLeadById(id: Int)
 
@@ -36,6 +49,18 @@ interface AirPropDao {
   @Update
   suspend fun updateProperty(property: PropertyEntity)
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertProperties(properties: List<PropertyEntity>)
+
+  @Query("DELETE FROM properties")
+  suspend fun clearProperties()
+
+  @Transaction
+  suspend fun replaceProperties(properties: List<PropertyEntity>) {
+    clearProperties()
+    if (properties.isNotEmpty()) insertProperties(properties)
+  }
+
   @Query("DELETE FROM properties WHERE id = :id")
   suspend fun deletePropertyById(id: Int)
 
@@ -50,6 +75,18 @@ interface AirPropDao {
 
   @Update
   suspend fun updateSiteVisit(visit: SiteVisitEntity)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertSiteVisits(visits: List<SiteVisitEntity>)
+
+  @Query("DELETE FROM site_visits")
+  suspend fun clearSiteVisits()
+
+  @Transaction
+  suspend fun replaceSiteVisits(visits: List<SiteVisitEntity>) {
+    clearSiteVisits()
+    if (visits.isNotEmpty()) insertSiteVisits(visits)
+  }
 
   @Query("SELECT * FROM company_profile WHERE id = 1 LIMIT 1")
   fun getCompanyProfile(): Flow<CompanyProfileEntity?>
@@ -72,6 +109,18 @@ interface AirPropDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertBranch(branch: BranchEntity): Long
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertBranches(branches: List<BranchEntity>)
+
+  @Query("DELETE FROM branches")
+  suspend fun clearBranches()
+
+  @Transaction
+  suspend fun replaceBranches(branches: List<BranchEntity>) {
+    clearBranches()
+    if (branches.isNotEmpty()) insertBranches(branches)
+  }
+
   // Channel Partners
   @Query("SELECT * FROM channel_partners ORDER BY id ASC")
   fun getAllChannelPartners(): Flow<List<ChannelPartnerEntity>>
@@ -85,6 +134,18 @@ interface AirPropDao {
   @Update
   suspend fun updateChannelPartner(partner: ChannelPartnerEntity)
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertChannelPartners(partners: List<ChannelPartnerEntity>)
+
+  @Query("DELETE FROM channel_partners")
+  suspend fun clearChannelPartners()
+
+  @Transaction
+  suspend fun replaceChannelPartners(partners: List<ChannelPartnerEntity>) {
+    clearChannelPartners()
+    if (partners.isNotEmpty()) insertChannelPartners(partners)
+  }
+
   // Independent Agents
   @Query("SELECT * FROM independent_agents ORDER BY id ASC")
   fun getAllIndependentAgents(): Flow<List<IndependentAgentEntity>>
@@ -94,6 +155,18 @@ interface AirPropDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertIndependentAgent(agent: IndependentAgentEntity): Long
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertIndependentAgents(agents: List<IndependentAgentEntity>)
+
+  @Query("DELETE FROM independent_agents")
+  suspend fun clearIndependentAgents()
+
+  @Transaction
+  suspend fun replaceIndependentAgents(agents: List<IndependentAgentEntity>) {
+    clearIndependentAgents()
+    if (agents.isNotEmpty()) insertIndependentAgents(agents)
+  }
 
   // Invitations
   @Query("SELECT * FROM invitations ORDER BY createdAt DESC")
@@ -117,6 +190,27 @@ interface AirPropDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertTeamInvite(invite: TeamMemberInviteEntity): Long
+
+  @Query("SELECT * FROM employees ORDER BY fullName ASC")
+  fun getAllEmployees(): Flow<List<EmployeeEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun upsertEmployee(employee: EmployeeEntity)
+
+  @Query("DELETE FROM employees WHERE email = :email")
+  suspend fun deleteEmployee(email: String)
+
+  @Query("DELETE FROM employees")
+  suspend fun clearEmployees()
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertEmployees(employees: List<EmployeeEntity>)
+
+  @Transaction
+  suspend fun replaceEmployees(employees: List<EmployeeEntity>) {
+    clearEmployees()
+    if (employees.isNotEmpty()) insertEmployees(employees)
+  }
 
   // Verification Documents
   @Query("SELECT * FROM verification_documents ORDER BY id ASC")
@@ -171,6 +265,18 @@ interface AirPropDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertBuyer(buyer: BuyerEntity): Long
 
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertBuyers(buyers: List<BuyerEntity>)
+
+  @Query("DELETE FROM buyers")
+  suspend fun clearBuyers()
+
+  @Transaction
+  suspend fun replaceBuyers(buyers: List<BuyerEntity>) {
+    clearBuyers()
+    if (buyers.isNotEmpty()) insertBuyers(buyers)
+  }
+
   @Update
   suspend fun updateBuyer(buyer: BuyerEntity)
 
@@ -183,6 +289,18 @@ interface AirPropDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertSeller(seller: SellerEntity): Long
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertSellers(sellers: List<SellerEntity>)
+
+  @Query("DELETE FROM sellers")
+  suspend fun clearSellers()
+
+  @Transaction
+  suspend fun replaceSellers(sellers: List<SellerEntity>) {
+    clearSellers()
+    if (sellers.isNotEmpty()) insertSellers(sellers)
+  }
 
   @Update
   suspend fun updateSeller(seller: SellerEntity)
@@ -265,6 +383,18 @@ interface AirPropDao {
 
   @Update
   suspend fun updateTransaction(transaction: TransactionEntity)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertTransactions(transactions: List<TransactionEntity>)
+
+  @Query("DELETE FROM transactions")
+  suspend fun clearTransactions()
+
+  @Transaction
+  suspend fun replaceTransactions(transactions: List<TransactionEntity>) {
+    clearTransactions()
+    if (transactions.isNotEmpty()) insertTransactions(transactions)
+  }
 
   // Transaction Timelines
   @Query("SELECT * FROM transaction_timelines ORDER BY createdAt DESC")

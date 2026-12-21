@@ -57,6 +57,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +77,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.data.PropertyActivityEntity
 import com.example.data.PropertyDocumentEntity
@@ -93,6 +93,7 @@ import com.example.ui.components.AirPropSearchField
 import com.example.ui.components.AirPropSecondaryButton
 import com.example.ui.components.AirPropTextField
 import com.example.ui.components.HeaderPillAction
+import com.example.ui.components.ImageViewerDialog
 import com.example.ui.components.MainAnalyticsBottomNavBar
 import com.example.ui.components.MainAnalyticsTab
 import com.example.ui.components.PartnerSubPageTopBar
@@ -469,25 +470,13 @@ fun PropertyDetailsScreen(
     val propActs = activities.filter { it.propertyId == property.id }.ifEmpty { activities }
     val photos = property.photoUrisCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-    if (showFullScreenPhoto) {
-      Dialog(onDismissRequest = { showFullScreenPhoto = false }) {
-        Surface(shape = RoundedCornerShape(16.dp), color = AirPropNavy) {
-          Column(modifier = Modifier.padding(14.dp)) {
-            Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-              PropertyHeroBanner(
-                propertyType = property.propertyType,
-                photoUri = photos.getOrNull(selectedThumbIdx) ?: "",
-                modifier = Modifier.fillMaxSize(),
-              )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-              Text(property.title, style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f))
-              HeaderPillAction(text = "Close", onClick = { showFullScreenPhoto = false })
-            }
-          }
-        }
-      }
+    if (showFullScreenPhoto && photos.isNotEmpty()) {
+      ImageViewerDialog(
+        images = photos,
+        initialIndex = selectedThumbIdx,
+        title = property.title,
+        onDismiss = { showFullScreenPhoto = false },
+      )
     }
 
     AirPropBackgroundContainer(showBottomSkyline = false) {
@@ -518,37 +507,39 @@ fun PropertyDetailsScreen(
                 StatusPill(text = property.availabilityStatus, styleType = property.availabilityStatus)
                 StatusPill(text = property.verificationStatus, styleType = property.verificationStatus)
               }
-              Surface(
-                onClick = { showFullScreenPhoto = true },
-                shape = RoundedCornerShape(8.dp),
-                color = AirPropNavy.copy(alpha = 0.85f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-              ) {
-                Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                  Icon(Icons.Outlined.Fullscreen, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                  Spacer(modifier = Modifier.width(4.dp))
-                  Text("Full Screen", style = MaterialTheme.typography.labelSmall, color = Color.White)
+              if (photos.isNotEmpty()) {
+                Surface(
+                  onClick = { showFullScreenPhoto = true },
+                  shape = RoundedCornerShape(8.dp),
+                  color = AirPropNavy.copy(alpha = 0.85f),
+                  modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                ) {
+                  Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Fullscreen, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Full Screen", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                  }
+                }
+                Surface(
+                  onClick = { showFullScreenPhoto = true },
+                  shape = RoundedCornerShape(8.dp),
+                  color = AirPropNavy.copy(alpha = 0.82f),
+                  modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                ) {
+                  Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Zoom", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                  }
                 }
               }
-              Surface(
-                onClick = { showFullScreenPhoto = true },
-                shape = RoundedCornerShape(8.dp),
-                color = AirPropNavy.copy(alpha = 0.82f),
-                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
-              ) {
-                Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                  Icon(Icons.Outlined.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                  Spacer(modifier = Modifier.width(4.dp))
-                  Text("Zoom", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                }
-              }
-              Surface(
+              if (photos.isNotEmpty()) Surface(
                 shape = RoundedCornerShape(8.dp),
                 color = AirPropNavy.copy(alpha = 0.82f),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
               ) {
                 Text(
-                  text = "${selectedThumbIdx + 1} / ${maxOf(photos.size, 24)}",
+                  text = "${selectedThumbIdx + 1} / ${photos.size}",
                   style = MaterialTheme.typography.labelSmall,
                   color = Color.White,
                   modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -558,7 +549,7 @@ fun PropertyDetailsScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              for (idx in 0 until 5) {
+              for (idx in photos.indices) {
                 val active = idx == selectedThumbIdx
                 Surface(
                   onClick = { selectedThumbIdx = idx },
@@ -567,15 +558,22 @@ fun PropertyDetailsScreen(
                   border = BorderStroke(if (active) 1.6.dp else 1.dp, if (active) AirPropBlue else AirPropBorder),
                   modifier = Modifier.weight(1f).height(44.dp),
                 ) {
-                  if (idx == 0 || idx < photos.size) {
-                    PropertyHeroBanner(
-                      propertyType = property.propertyType,
-                      photoUri = photos.getOrNull(idx) ?: "",
-                      modifier = Modifier.fillMaxSize(),
-                    )
-                  }
+                  AsyncImage(
+                    model = photos[idx],
+                    contentDescription = "Property photo ${idx + 1}",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                  )
                 }
               }
+            }
+            if (photos.isEmpty()) {
+              Text(
+                "No original property photos have been uploaded.",
+                style = MaterialTheme.typography.bodySmall,
+                color = AirPropTextSecondary,
+                modifier = Modifier.padding(top = 4.dp),
+              )
             }
           }
 
@@ -761,6 +759,7 @@ fun EditPropertyScreen(
   onSaveClick: (PropertyEntity) -> Unit,
   onCancelClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
+  isSaving: Boolean = false,
 ) {
   val photoPickerLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.PickVisualMedia(),
@@ -1038,8 +1037,20 @@ fun EditPropertyScreen(
               modifier = Modifier.weight(0.42f),
             )
             AirPropPrimaryButton(
-              text = "Save Changes",
+              text = if (isSaving) "Uploading & Saving..." else "Save Changes",
+              enabled = !isSaving,
               onClick = { onSaveClick(property) },
+              leadingContent = if (isSaving) {
+                {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                  )
+                }
+              } else {
+                null
+              },
               modifier = Modifier.weight(0.58f),
               testTag = "edit_property_save_btn",
             )

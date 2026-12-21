@@ -93,6 +93,8 @@ import com.example.ui.theme.AirPropSuccess
 import com.example.ui.theme.AirPropSuccessText
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // Screen 13: Transaction Listing
 @Composable
@@ -626,6 +628,7 @@ fun CreateTransactionScreen(
   onBackClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   val selectedProp = properties.firstOrNull { it.id == formState.selectedPropertyId } ?: properties.firstOrNull()
   val propertyLabels = properties.map { prop ->
     val cityPart = prop.neighborhood.substringAfterLast(",").trim().ifBlank { prop.neighborhood }
@@ -742,10 +745,10 @@ fun CreateTransactionScreen(
                 modifier = Modifier.weight(1f),
               )
               AirPropTextField(
-                value = formState.transactionDate,
+                value = formState.transactionDate.ifBlank { AirPropDateTime.formatDate(today) },
                 onValueChange = { v -> onUpdate { it.copy(transactionDate = v) } },
                 label = "Transaction Date",
-                placeholder = "12/10/2026",
+                placeholder = AirPropDateTime.formatDate(today),
                 required = true,
                 modifier = Modifier.weight(1f),
               )
@@ -1275,6 +1278,7 @@ fun CommissionPayoutScreen(
   onBackClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   var statusFilter by remember { mutableStateOf("All Payouts") }
   var editingPayout by remember { mutableStateOf<CommissionPayoutEntity?>(null) }
   var editStatus by remember { mutableStateOf("Paid") }
@@ -1304,10 +1308,10 @@ fun CommissionPayoutScreen(
             placeholder = "Paid",
           )
           AirPropTextField(
-            value = editDate,
+            value = editDate.ifBlank { AirPropDateTime.formatDate(today) },
             onValueChange = { editDate = it },
             label = "Payout Date",
-            placeholder = "10 Dec 2026",
+            placeholder = AirPropDateTime.formatDate(today),
           )
           AirPropTextField(
             value = editRef,
@@ -1417,7 +1421,7 @@ fun CommissionPayoutScreen(
               modifier = Modifier
                 .clickable {
                   editStatus = payout.status
-                  editDate = if (payout.payoutDate == "Awaiting Approval") "10 Dec 2026" else payout.payoutDate
+                  editDate = if (payout.payoutDate == "Awaiting Approval") AirPropDateTime.formatDate(today) else payout.payoutDate
                   editRef = if (payout.paymentReference == "—") "" else payout.paymentReference
                   editingPayout = payout
                 }

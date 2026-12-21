@@ -73,6 +73,7 @@ import com.example.ui.components.AirPropLogoBox
 import com.example.ui.components.AirPropPrimaryButton
 import com.example.ui.components.AirPropSecondaryButton
 import com.example.ui.components.AirPropTextField
+import com.example.util.AirPropDateTime
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.AirPropBlue
 import com.example.ui.theme.AirPropBlueTint
@@ -189,7 +190,7 @@ fun CompanyDetailsScreen(
             value = uiState.yearEstablished,
             onValueChange = { v -> onUpdate { it.copy(yearEstablished = v) } },
             label = "Year Established",
-            placeholder = "2018",
+            placeholder = AirPropDateTime.currentYear().toString(),
             keyboardType = KeyboardType.Number,
             modifier = Modifier.weight(1f),
             testTag = "details_year_input",
@@ -233,7 +234,7 @@ fun CompanyDetailsScreen(
         Spacer(modifier = Modifier.height(24.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
           Text(
-            text = stringResource(R.string.copyright_footer),
+            text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
             style = MaterialTheme.typography.bodySmall,
             color = AirPropTextSecondary,
             modifier = Modifier.padding(bottom = 18.dp),
@@ -481,7 +482,7 @@ fun SubscriptionPlanScreen(
           Text("[Trial & Cancellation Terms TBD]", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = stringResource(R.string.copyright_footer),
+            text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
             style = MaterialTheme.typography.bodySmall,
             color = AirPropTextSecondary,
             modifier = Modifier.padding(bottom = 18.dp),
@@ -868,7 +869,7 @@ fun InviteTeamScreen(
           )
           Spacer(modifier = Modifier.height(6.dp))
           Text(
-            text = stringResource(R.string.copyright_footer),
+            text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
             style = MaterialTheme.typography.bodySmall,
             color = AirPropTextSecondary,
             modifier = Modifier.padding(bottom = 18.dp),
@@ -1045,7 +1046,7 @@ fun WorkspaceCreatedScreen(
       Text(text = stringResource(R.string.tagline), style = MaterialTheme.typography.bodyMedium, color = AirPropNavy)
       Spacer(modifier = Modifier.height(4.dp))
       Text(
-        text = stringResource(R.string.copyright_footer),
+        text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
         style = MaterialTheme.typography.bodySmall,
         color = AirPropTextSecondary,
         modifier = Modifier.padding(bottom = 18.dp),

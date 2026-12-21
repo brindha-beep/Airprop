@@ -24,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
@@ -55,15 +53,12 @@ import com.example.ui.components.AirPropLogoBox
 import com.example.ui.components.AirPropMiniSkyline
 import com.example.ui.components.AirPropPrimaryButton
 import com.example.ui.components.AirPropTextField
+import com.example.util.AirPropDateTime
 import com.example.ui.theme.AirPropBlue
 import com.example.ui.theme.AirPropError
 import com.example.ui.theme.AirPropErrorBg
 import com.example.ui.theme.AirPropErrorBorder
 import com.example.ui.theme.AirPropNavy
-import com.example.ui.theme.AirPropSuccess
-import com.example.ui.theme.AirPropSuccessBg
-import com.example.ui.theme.AirPropSuccessBorder
-import com.example.ui.theme.AirPropSuccessText
 import com.example.ui.theme.AirPropTextSecondary
 import com.example.ui.theme.AirPropTheme
 
@@ -75,7 +70,6 @@ fun LoginScreen(
   onRememberMeChange: (Boolean) -> Unit,
   onForgotPasswordClick: () -> Unit,
   onLoginClick: () -> Unit,
-  onContinueToDashboard: () -> Unit,
   onCreateWorkspaceClick: () -> Unit = {},
 ) {
   val scrollState = rememberScrollState()
@@ -170,37 +164,6 @@ fun LoginScreen(
               }
             }
 
-            // Success banner
-            AnimatedVisibility(visible = uiState.isSuccess) {
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = AirPropSuccessBg,
-                border = BorderStroke(1.dp, AirPropSuccessBorder),
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(bottom = 16.dp)
-                  .testTag("login_success_banner"),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = AirPropSuccessText,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(10.dp))
-                  Text(
-                    text = stringResource(R.string.login_success_banner),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = AirPropSuccessText,
-                  )
-                }
-              }
-            }
-
             AirPropTextField(
               value = uiState.email,
               onValueChange = onEmailChange,
@@ -270,61 +233,32 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            when {
-              uiState.isSuccess -> {
-                AirPropPrimaryButton(
-                  text = stringResource(R.string.continue_to_dashboard),
-                  onClick = onContinueToDashboard,
-                  containerColor = AirPropSuccess,
-                  contentColor = Color.White,
-                  leadingContent = {
-                    Icon(
-                      imageVector = Icons.Outlined.CheckCircle,
-                      contentDescription = null,
-                      modifier = Modifier.size(20.dp),
-                    )
-                  },
-                  trailingContent = {
-                    Icon(
-                      imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                      contentDescription = null,
-                      modifier = Modifier.size(18.dp),
-                    )
-                  },
-                  modifier = Modifier.fillMaxWidth(),
-                  testTag = "continue_to_dashboard_button",
-                )
-              }
-
-              uiState.isLoading -> {
-                AirPropPrimaryButton(
-                  text = stringResource(R.string.signing_in),
-                  onClick = {},
-                  enabled = true,
-                  containerColor = AirPropNavy,
-                  contentColor = Color.White,
-                  leadingContent = {
-                    CircularProgressIndicator(
-                      modifier = Modifier.size(18.dp),
-                      strokeWidth = 2.2.dp,
-                      color = Color.White,
-                    )
-                  },
-                  modifier = Modifier.fillMaxWidth(),
-                  testTag = "login_loading_button",
-                )
-              }
-
-              else -> {
-                val hasAnyInput = uiState.email.isNotBlank() || uiState.password.isNotBlank()
-                AirPropPrimaryButton(
-                  text = stringResource(R.string.login),
-                  onClick = onLoginClick,
-                  isMuted = !hasAnyInput,
-                  modifier = Modifier.fillMaxWidth(),
-                  testTag = "login_submit_button",
-                )
-              }
+            if (uiState.isLoading) {
+              AirPropPrimaryButton(
+                text = stringResource(R.string.signing_in),
+                onClick = {},
+                enabled = true,
+                containerColor = AirPropNavy,
+                contentColor = Color.White,
+                leadingContent = {
+                  CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.2.dp,
+                    color = Color.White,
+                  )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "login_loading_button",
+              )
+            } else {
+              val hasAnyInput = uiState.email.isNotBlank() || uiState.password.isNotBlank()
+              AirPropPrimaryButton(
+                text = stringResource(R.string.login),
+                onClick = onLoginClick,
+                isMuted = !hasAnyInput,
+                modifier = Modifier.fillMaxWidth(),
+                testTag = "login_submit_button",
+              )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -377,7 +311,7 @@ fun LoginScreen(
           }
           Spacer(modifier = Modifier.height(6.dp))
           Text(
-            text = stringResource(R.string.copyright_footer),
+            text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
             style = MaterialTheme.typography.bodySmall,
             color = AirPropTextSecondary,
           )
@@ -398,7 +332,6 @@ private fun LoginScreenPhonePreview() {
       onRememberMeChange = {},
       onForgotPasswordClick = {},
       onLoginClick = {},
-      onContinueToDashboard = {},
       onCreateWorkspaceClick = {},
     )
   }
@@ -415,7 +348,6 @@ private fun LoginScreenCompactPreview() {
       onRememberMeChange = {},
       onForgotPasswordClick = {},
       onLoginClick = {},
-      onContinueToDashboard = {},
       onCreateWorkspaceClick = {},
     )
   }

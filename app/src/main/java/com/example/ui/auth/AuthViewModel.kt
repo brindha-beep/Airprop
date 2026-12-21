@@ -2,11 +2,11 @@ package com.example.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AirPropApiException
 import com.example.data.AirPropRepository
 import com.example.data.CompanyProfileEntity
 import com.example.data.SessionState
 import com.example.data.TeamMemberInviteEntity
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +44,7 @@ data class LoginUiState(
 data class ForgotPasswordUiState(
   val email: String = "",
   val emailError: String? = null,
-  val resetTargetEmail: String = "elena@harborviewrealty.com",
+  val resetTargetEmail: String = "",
   val confirmationBanner: String? = null,
 )
 
@@ -77,7 +77,7 @@ data class WorkspaceOnboardingUiState(
   val companyWebsite: String = "",
   val registrationType: String = "",
   val registrationNumber: String = "",
-  val yearEstablished: String = "2018",
+  val yearEstablished: String = "",
   val teamSize: String = "",
   val companyFocus: String = "",
   val detailsError: String? = null,
@@ -139,8 +139,24 @@ class AuthViewModel(
 
   init {
     viewModelScope.launch {
-      repository.ensureSeeded()
-      val initialSession = repository.session.first()
+      if (!repository.hasRemoteApi) repository.ensureSeeded()
+      var initialSession = repository.session.first()
+      if (repository.hasRemoteApi && initialSession.isAuthenticated && initialSession.accessToken.isBlank()) {
+        repository.signOut()
+        initialSession = repository.session.first()
+      }
+      if (repository.hasRemoteApi && initialSession.isAuthenticated) {
+        try {
+          repository.refreshCompanyProfileFromRemote()
+          repository.refreshRemoteData()
+        } catch (_: AirPropApiException) {
+          repository.signOut()
+          initialSession = repository.session.first()
+        } catch (_: org.json.JSONException) {
+          repository.signOut()
+          initialSession = repository.session.first()
+        }
+      }
       _sessionState.value = initialSession
       if (initialSession.rememberMe && initialSession.savedEmail.isNotBlank()) {
         _loginState.update { it.copy(email = initialSession.savedEmail, rememberMe = true) }
@@ -168,7 +184,10 @@ class AuthViewModel(
     _loginState.update { it.copy(rememberMe = remember) }
   }
 
-  fun submitLogin(onNetworkError: () -> Unit = {}) {
+  fun submitLogin(
+    onNetworkError: () -> Unit = {},
+    onLoginSuccess: () -> Unit = {},
+  ) {
     val current = _loginState.value
     val trimmedEmail = current.email.trim()
     val password = current.password
@@ -209,7 +228,6 @@ class AuthViewModel(
       _loginState.update {
         it.copy(isLoading = true, bannerError = null, emailError = null, passwordError = null)
       }
-      delay(800)
 
       if (!isNetworkAvailable()) {
         _loginState.update { it.copy(isLoading = false) }
@@ -222,32 +240,50 @@ class AuthViewModel(
         return@launch
       }
 
-      if (trimmedEmail.endsWith(".offline", ignoreCase = true) ||
-        trimmedEmail.contains("servererror", ignoreCase = true)
-      ) {
-        _loginState.update { it.copy(isLoading = false) }
-        _loginErrorState.value = LoginErrorUiState(
-          errorType = LoginNetworkErrorType.SERVER_UNAVAILABLE,
-          attemptedEmail = trimmedEmail,
-          isRetrying = false,
-        )
-        onNetworkError()
+      if (repository.hasRemoteApi) {
+        try {
+          val result = repository.authenticateRemote(trimmedEmail, password)
+          val token = result.getString("access_token")
+          repository.saveRemoteAccessToken(token)
+          repository.refreshCompanyProfileFromRemote()
+          repository.refreshRemoteData()
+          repository.setRemoteSession(trimmedEmail, token, current.rememberMe)
+          _loginState.update { it.copy(isLoading = false, isSuccess = true) }
+          onLoginSuccess()
+        } catch (error: AirPropApiException) {
+          repository.signOut()
+          if (error.statusCode == 401) {
+            _loginState.update {
+              it.copy(isLoading = false, passwordError = "Incorrect email or password.")
+            }
+          } else {
+            _loginState.update { it.copy(isLoading = false) }
+            _loginErrorState.value = LoginErrorUiState(
+              errorType = LoginNetworkErrorType.SERVER_UNAVAILABLE,
+              attemptedEmail = trimmedEmail,
+              inlineFeedback = error.message,
+            )
+            onNetworkError()
+          }
+        } catch (error: org.json.JSONException) {
+          repository.signOut()
+          _loginState.update { it.copy(isLoading = false, bannerError = "The server returned an invalid sign-in response.") }
+        }
         return@launch
       }
 
       val session = repository.session.first()
       val matchesRegistered = trimmedEmail.equals(session.registeredEmail, ignoreCase = true) &&
         password == session.registeredPassword
-      val matchesDefaultDemo = trimmedEmail.equals("elena@harborviewrealty.com", ignoreCase = true) &&
-        password == "HarborView#2026"
 
-      if (matchesRegistered || matchesDefaultDemo) {
+      if (matchesRegistered) {
         repository.setAuthenticated(
           authenticated = true,
           rememberMe = current.rememberMe,
           email = trimmedEmail,
         )
         _loginState.update { it.copy(isLoading = false, isSuccess = true) }
+        onLoginSuccess()
       } else {
         _loginState.update {
           it.copy(
@@ -267,7 +303,6 @@ class AuthViewModel(
 
     viewModelScope.launch {
       _loginErrorState.update { it.copy(isRetrying = true, inlineFeedback = null) }
-      delay(900)
 
       if (!isNetworkAvailable()) {
         _loginErrorState.update {
@@ -280,15 +315,25 @@ class AuthViewModel(
         return@launch
       }
 
-      if (trimmedEmail.endsWith(".offline", ignoreCase = true) ||
-        trimmedEmail.contains("servererror", ignoreCase = true)
-      ) {
-        _loginErrorState.update {
-          it.copy(
-            errorType = LoginNetworkErrorType.SERVER_UNAVAILABLE,
-            isRetrying = false,
-            inlineFeedback = "Server is still unavailable. Please try again shortly.",
-          )
+      if (repository.hasRemoteApi) {
+        try {
+          val result = repository.authenticateRemote(trimmedEmail, password)
+          val token = result.getString("access_token")
+          repository.saveRemoteAccessToken(token)
+          repository.refreshCompanyProfileFromRemote()
+          repository.refreshRemoteData()
+          repository.setRemoteSession(trimmedEmail, token, current.rememberMe)
+          _loginErrorState.update { it.copy(isRetrying = false, inlineFeedback = null) }
+          _loginState.update { it.copy(isLoading = false, isSuccess = true, passwordError = null, bannerError = null) }
+          onReturnedToLogin()
+        } catch (error: AirPropApiException) {
+          repository.signOut()
+          _loginErrorState.update {
+            it.copy(isRetrying = false, inlineFeedback = error.message ?: "Server is still unavailable.")
+          }
+        } catch (error: org.json.JSONException) {
+          repository.signOut()
+          _loginErrorState.update { it.copy(isRetrying = false, inlineFeedback = "The server returned an invalid sign-in response.") }
         }
         return@launch
       }
@@ -296,11 +341,9 @@ class AuthViewModel(
       val session = repository.session.first()
       val matchesRegistered = trimmedEmail.equals(session.registeredEmail, ignoreCase = true) &&
         password == session.registeredPassword
-      val matchesDefaultDemo = trimmedEmail.equals("elena@harborviewrealty.com", ignoreCase = true) &&
-        password == "HarborView#2026"
 
       _loginErrorState.update { it.copy(isRetrying = false, inlineFeedback = null) }
-      if (matchesRegistered || matchesDefaultDemo) {
+      if (matchesRegistered) {
         repository.setAuthenticated(
           authenticated = true,
           rememberMe = current.rememberMe,
@@ -334,6 +377,12 @@ class AuthViewModel(
       _forgotState.update { it.copy(emailError = "Please enter a valid registered email address.") }
       return
     }
+    if (repository.hasRemoteApi) {
+      _forgotState.update {
+        it.copy(emailError = "Password recovery is not configured. Please contact your company administrator.")
+      }
+      return
+    }
     _forgotState.update { it.copy(resetTargetEmail = email, emailError = null, confirmationBanner = null) }
     onLinkSent()
   }
@@ -347,12 +396,24 @@ class AuthViewModel(
   }
 
   fun resendResetLink() {
+    if (repository.hasRemoteApi) {
+      _forgotState.update {
+        it.copy(emailError = "Password recovery is not configured. Please contact your company administrator.")
+      }
+      return
+    }
     val message = "A new reset link has been sent to ${_forgotState.value.resetTargetEmail}."
     _forgotState.update { it.copy(confirmationBanner = message) }
     _resetState.update { it.copy(infoBanner = message) }
   }
 
   fun submitResetPassword(onCompleted: () -> Unit) {
+    if (repository.hasRemoteApi) {
+      _resetState.update {
+        it.copy(confirmError = "Password recovery is not configured. Please contact your company administrator.")
+      }
+      return
+    }
     val state = _resetState.value
     if (!state.hasMinLength || !state.hasUppercase || !state.hasNumber) {
       _resetState.update { it.copy(confirmError = "Please satisfy all password requirements above.") }
@@ -487,27 +548,27 @@ class AuthViewModel(
         )
       }
       val existing = repository.companyProfile.first()
-      val finalCompanyName = s.companyName.trim().ifBlank { existing?.companyName ?: "Harborview Realty" }
-      val finalAdminName = s.adminFullName.trim().ifBlank { existing?.adminName ?: "Arjun Mehta" }
-      val finalAdminEmail = s.adminEmail.trim().ifBlank { existing?.adminEmail ?: "elena@harborviewrealty.com" }
-      val finalCompanyEmail = s.companyEmail.trim().ifBlank { existing?.companyEmail ?: "hello@harborviewrealty.com" }
-      val finalPhone = if (s.contactNumber.isNotBlank()) "+91 ${s.contactNumber.trim()}" else existing?.phoneNumber ?: "+1 (415) 555-0192"
+      val finalCompanyName = s.companyName.trim().ifBlank { existing?.companyName.orEmpty() }
+      val finalAdminName = s.adminFullName.trim().ifBlank { existing?.adminName.orEmpty() }
+      val finalAdminEmail = s.adminEmail.trim().ifBlank { existing?.adminEmail.orEmpty() }
+      val finalCompanyEmail = s.companyEmail.trim().ifBlank { existing?.companyEmail.orEmpty() }
+      val finalPhone = if (s.contactNumber.isNotBlank()) "+91 ${s.contactNumber.trim()}" else existing?.phoneNumber.orEmpty()
 
-      repository.saveCompanyProfile(
+      val completedProfile =
         (existing ?: CompanyProfileEntity(
           id = 1,
           companyName = finalCompanyName,
-          businessType = s.businessType.ifBlank { "Real Estate Brokerage" },
-          registrationNumber = s.registrationNumber.ifBlank { "REG-CA-2019-88412" },
-          website = s.companyWebsite.ifBlank { "www.harborviewrealty.com" },
-          companyDescription = s.companyFocus.ifBlank { "Full-service real estate brokerage." },
+          businessType = s.businessType,
+          registrationNumber = s.registrationNumber,
+          website = s.companyWebsite,
+          companyDescription = s.companyFocus,
           companyEmail = finalCompanyEmail,
           phoneNumber = finalPhone,
           alternatePhoneNumber = "",
-          officeAddress = s.businessAddress.ifBlank { "450 Market St, Suite 300" },
-          city = s.city.ifBlank { "Mumbai" },
-          state = s.state.ifBlank { "Maharashtra" },
-          pinCode = s.pinCode.ifBlank { "400051" },
+          officeAddress = s.businessAddress,
+          city = s.city,
+          state = s.state,
+          pinCode = s.pinCode,
           logoUri = s.logoUri,
           isVerified = true,
           adminName = finalAdminName,
@@ -515,44 +576,60 @@ class AuthViewModel(
           adminPhone = finalPhone,
           adminRole = "Company Administrator",
           workspaceName = "$finalCompanyName Workspace",
-          workspaceId = "WS-AP-9042",
+          workspaceId = "",
           workspaceStatus = "Active",
           accountPlan = "${s.selectedPlan} Plan",
         )).copy(
           companyName = finalCompanyName,
-          businessType = s.businessType.ifBlank { existing?.businessType ?: "Real Estate Brokerage" },
+          businessType = s.businessType.trim().ifBlank { existing?.businessType.orEmpty() },
           companyEmail = finalCompanyEmail,
           phoneNumber = finalPhone,
-          officeAddress = s.businessAddress.trim().ifBlank { existing?.officeAddress ?: "450 Market St, Suite 300" },
-          city = s.city.trim().ifBlank { existing?.city ?: "Mumbai" },
-          state = s.state.trim().ifBlank { existing?.state ?: "Maharashtra" },
-          pinCode = s.pinCode.trim().ifBlank { existing?.pinCode ?: "400051" },
+          officeAddress = s.businessAddress.trim().ifBlank { existing?.officeAddress.orEmpty() },
+          city = s.city.trim().ifBlank { existing?.city.orEmpty() },
+          state = s.state.trim().ifBlank { existing?.state.orEmpty() },
+          pinCode = s.pinCode.trim().ifBlank { existing?.pinCode.orEmpty() },
           logoUri = s.logoUri.ifBlank { existing?.logoUri ?: "" },
           adminName = finalAdminName,
           adminEmail = finalAdminEmail,
           adminRole = "Company Administrator",
-          website = s.companyWebsite.trim().ifBlank { existing?.website ?: "www.harborviewrealty.com" },
+          website = s.companyWebsite.trim().ifBlank { existing?.website.orEmpty() },
           registrationType = s.registrationType.ifBlank { "RERA & GSTIN" },
-          registrationNumber = s.registrationNumber.trim().ifBlank { existing?.registrationNumber ?: "REG-CA-2019-88412" },
-          yearEstablished = s.yearEstablished.trim().ifBlank { "2018" },
-          teamSize = s.teamSize.ifBlank { "15–50 Employees" },
+          registrationNumber = s.registrationNumber.trim().ifBlank { existing?.registrationNumber.orEmpty() },
+          yearEstablished = s.yearEstablished.trim(),
+          teamSize = s.teamSize.ifBlank { existing?.teamSize.orEmpty() },
           companyDescription = s.companyFocus.trim().ifBlank { existing?.companyDescription ?: "" },
           selectedPlan = s.selectedPlan,
           billingCycle = s.billingCycle,
           accountPlan = "${s.selectedPlan} Plan • 32 Active Seats",
           workspaceName = "$finalCompanyName Workspace",
           workspaceStatus = "Active",
-        ),
-      )
-
-      if (s.adminEmail.isNotBlank() && s.adminPassword.isNotBlank()) {
-        repository.registerWorkspaceAdmin(finalAdminEmail, s.adminPassword)
-      } else {
-        repository.setAuthenticated(
-          authenticated = true,
-          rememberMe = true,
-          email = finalAdminEmail,
         )
+      try {
+        if (repository.hasRemoteApi) {
+          val result = repository.registerRemote(
+            finalAdminEmail,
+            s.adminPassword,
+            finalAdminName,
+            repository.companyProfilePayload(completedProfile),
+          )
+          val token = result.getString("access_token")
+          repository.saveRemoteAccessToken(token)
+          repository.saveCompanyProfile(completedProfile)
+          repository.setRemoteSession(finalAdminEmail, token, rememberMe = true)
+        } else {
+          repository.saveCompanyProfile(completedProfile)
+          if (s.adminEmail.isNotBlank() && s.adminPassword.isNotBlank()) {
+            repository.registerWorkspaceAdmin(finalAdminEmail, s.adminPassword)
+          } else {
+            repository.setAuthenticated(authenticated = true, rememberMe = true, email = finalAdminEmail)
+          }
+        }
+      } catch (error: AirPropApiException) {
+        _onboardingState.update { it.copy(teamInviteError = error.message ?: "Unable to create the account.") }
+        return@launch
+      } catch (error: org.json.JSONException) {
+        _onboardingState.update { it.copy(teamInviteError = "The server returned an invalid account response.") }
+        return@launch
       }
       _loginState.update {
         it.copy(
@@ -584,34 +661,46 @@ class AuthViewModel(
 
     viewModelScope.launch {
       val existing = repository.companyProfile.first()
-      repository.saveCompanyProfile(
-        CompanyProfileEntity(
+      val profile = CompanyProfileEntity(
           id = 1,
-          companyName = s.companyName.ifBlank { existing?.companyName ?: "Harborview Realty" },
-          businessType = s.businessType.ifBlank { existing?.businessType ?: "Real Estate Brokerage" },
-          registrationNumber = existing?.registrationNumber ?: "REG-CA-2026-10421",
-          website = existing?.website ?: "www.harborviewrealty.com",
-          companyDescription = existing?.companyDescription ?: "Real estate workspace.",
-          companyEmail = s.companyEmail.ifBlank { existing?.companyEmail ?: "hello@harborviewrealty.com" },
-          phoneNumber = if (s.contactNumber.isNotBlank()) "+91 ${s.contactNumber.trim()}" else existing?.phoneNumber ?: "",
+          companyName = s.companyName.ifBlank { existing?.companyName.orEmpty() },
+          businessType = s.businessType.ifBlank { existing?.businessType.orEmpty() },
+          registrationNumber = existing?.registrationNumber.orEmpty(),
+          website = existing?.website.orEmpty(),
+          companyDescription = existing?.companyDescription.orEmpty(),
+          companyEmail = s.companyEmail.ifBlank { existing?.companyEmail.orEmpty() },
+          phoneNumber = if (s.contactNumber.isNotBlank()) "+91 ${s.contactNumber.trim()}" else existing?.phoneNumber.orEmpty(),
           alternatePhoneNumber = existing?.alternatePhoneNumber ?: "",
-          officeAddress = existing?.officeAddress ?: "450 Market St, Suite 300",
-          city = s.city.ifBlank { existing?.city ?: "Mumbai" },
-          state = s.state.ifBlank { existing?.state ?: "Maharashtra" },
-          pinCode = s.pinCode.ifBlank { existing?.pinCode ?: "400051" },
+          officeAddress = existing?.officeAddress.orEmpty(),
+          city = s.city.ifBlank { existing?.city.orEmpty() },
+          state = s.state.ifBlank { existing?.state.orEmpty() },
+          pinCode = s.pinCode.ifBlank { existing?.pinCode.orEmpty() },
           logoUri = s.logoUri,
           isVerified = true,
           adminName = s.adminFullName.trim(),
           adminEmail = s.adminEmail.trim(),
-          adminPhone = existing?.adminPhone ?: "+91 98200 12345",
+          adminPhone = existing?.adminPhone.orEmpty(),
           adminRole = "Company Administrator",
-          workspaceName = "${s.companyName.ifBlank { existing?.companyName ?: "Harborview Realty" }} Workspace",
-          workspaceId = existing?.workspaceId ?: "WS-AP-9042",
+          workspaceName = "${s.companyName.ifBlank { existing?.companyName.orEmpty() }} Workspace",
+          workspaceId = existing?.workspaceId.orEmpty(),
           workspaceStatus = "Active",
-          accountPlan = existing?.accountPlan ?: "Growth Plan • 32 Active Seats",
-        ),
-      )
-      repository.registerWorkspaceAdmin(s.adminEmail.trim(), s.adminPassword)
+          accountPlan = existing?.accountPlan.orEmpty(),
+        )
+      if (repository.hasRemoteApi) {
+        val result = repository.registerRemote(
+          s.adminEmail.trim(),
+          s.adminPassword,
+          s.adminFullName.trim(),
+          repository.companyProfilePayload(profile),
+        )
+        val token = result.getString("access_token")
+        repository.saveRemoteAccessToken(token)
+        repository.saveCompanyProfile(profile)
+        repository.setRemoteSession(s.adminEmail.trim(), token, rememberMe = true)
+      } else {
+        repository.saveCompanyProfile(profile)
+        repository.registerWorkspaceAdmin(s.adminEmail.trim(), s.adminPassword)
+      }
       onSuccess()
     }
   }

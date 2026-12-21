@@ -48,6 +48,7 @@ import com.example.ui.components.AirPropAuthHeader
 import com.example.ui.components.AirPropBackgroundContainer
 import com.example.ui.components.AirPropPrimaryButton
 import com.example.ui.components.AirPropTextField
+import com.example.util.AirPropDateTime
 import com.example.ui.theme.AirPropBlue
 import com.example.ui.theme.AirPropBorder
 import com.example.ui.theme.AirPropNavy
@@ -166,7 +167,7 @@ fun ForgotPasswordScreen(
       )
       Spacer(modifier = Modifier.height(4.dp))
       Text(
-        text = stringResource(R.string.copyright_footer),
+        text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
         style = MaterialTheme.typography.bodySmall,
         color = AirPropTextSecondary,
         modifier = Modifier.padding(bottom = 18.dp),
@@ -377,7 +378,7 @@ fun ResetLinkConfirmationScreen(
       )
       Spacer(modifier = Modifier.height(4.dp))
       Text(
-        text = stringResource(R.string.copyright_footer),
+        text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
         style = MaterialTheme.typography.bodySmall,
         color = AirPropTextSecondary,
         modifier = Modifier.padding(bottom = 18.dp),
@@ -594,7 +595,7 @@ fun ResetPasswordScreen(
       )
       Spacer(modifier = Modifier.height(4.dp))
       Text(
-        text = stringResource(R.string.copyright_footer),
+        text = stringResource(R.string.copyright_footer, AirPropDateTime.currentYear()),
         style = MaterialTheme.typography.bodySmall,
         color = AirPropTextSecondary,
         modifier = Modifier.padding(bottom = 18.dp),

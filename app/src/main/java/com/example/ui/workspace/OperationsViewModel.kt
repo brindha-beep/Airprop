@@ -2,6 +2,7 @@ package com.example.ui.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AirPropApiException
 import com.example.data.AirPropRepository
 import com.example.data.CommissionApprovalHistoryEntity
 import com.example.data.CommissionPayoutEntity
@@ -15,6 +16,7 @@ import com.example.data.TransactionEntity
 import com.example.data.TransactionTimelineEntity
 import com.example.data.VisitFeedbackEntity
 import com.example.data.VisitFollowUpEntity
+import com.example.util.AirPropDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +50,7 @@ data class EditPropertyFormState(
 )
 
 data class RescheduleVisitFormState(
-  val newDate: String = "12/14/2026",
+  val newDate: String = "",
   val newTime: String = "11:30 AM",
   val reason: String = "Buyer requested a morning slot to inspect natural daylight in the living room.",
   val errorMessage: String? = null,
@@ -71,7 +73,7 @@ data class VisitFeedbackFormState(
 )
 
 data class VisitFollowUpFormState(
-  val date: String = "12/12/2026",
+  val date: String = "",
   val time: String = "03:00 PM",
   val assignedEmployee: String = "Priya Nair (Senior RM)",
   val notes: String = "",
@@ -87,7 +89,7 @@ data class CreateTransactionFormState(
   val assignedEmployee: String = "Priya Nair",
   val channelPartner: String = "Apex Realty",
   val amountInr: String = "3,45,00,000",
-  val transactionDate: String = "12/10/2026",
+  val transactionDate: String = "",
   val notes: String = "Token agreement signed. Sale deed registration scheduled next week.",
   val errorMessage: String? = null,
 )
@@ -169,6 +171,9 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
   private val _statusMessage = MutableStateFlow<String?>(null)
   val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+  private val _isSavingProperty = MutableStateFlow(false)
+  val isSavingProperty: StateFlow<Boolean> = _isSavingProperty.asStateFlow()
+
   fun clearStatusMessage() {
     _statusMessage.value = null
   }
@@ -236,6 +241,8 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
       return
     }
     viewModelScope.launch {
+      if (_isSavingProperty.value) return@launch
+      _isSavingProperty.value = true
       val formattedPrice = if (f.askingPrice.trim().startsWith("₹") || f.askingPrice.trim().startsWith("$")) {
         f.askingPrice.trim()
       } else {
@@ -264,17 +271,23 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
         ownerContact = f.ownerPhone.trim().ifBlank { original.ownerContact },
         photoUrisCsv = f.photoUris.joinToString(","),
       )
-      repository.updateProperty(updated)
-      repository.addPropertyActivity(
-        PropertyActivityEntity(
-          propertyId = original.id,
-          title = "Property Details Updated",
-          subtitle = "Updated ${updated.title} (${updated.availabilityStatus}) • Just now",
-          dotColorType = "blue",
-        ),
-      )
-      _statusMessage.value = "Changes saved for ${updated.title}."
-      onSaved()
+      try {
+        repository.updateProperty(updated)
+        repository.addPropertyActivity(
+          PropertyActivityEntity(
+            propertyId = original.id,
+            title = "Property Details Updated",
+            subtitle = "Updated ${updated.title} (${updated.availabilityStatus}) • Just now",
+            dotColorType = "blue",
+          ),
+        )
+        _statusMessage.value = "Changes saved for ${updated.title}."
+        onSaved()
+      } catch (error: AirPropApiException) {
+        _statusMessage.value = "Could not save property: ${error.message}"
+      } finally {
+        _isSavingProperty.value = false
+      }
     }
   }
 
@@ -361,20 +374,21 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
 
   fun confirmRescheduleVisit(visit: SiteVisitEntity, onDone: () -> Unit) {
     val f = _rescheduleForm.value
-    if (f.newDate.isBlank() || f.newTime.isBlank() || f.reason.isBlank()) {
+    if (f.newTime.isBlank() || f.reason.isBlank() || (f.newDate.isNotBlank() && AirPropDateTime.parseDate(f.newDate) == null)) {
       _rescheduleForm.update { it.copy(errorMessage = "Please provide new date, time, and rescheduling reason.") }
       return
     }
     viewModelScope.launch {
+      val newDate = AirPropDateTime.parseDate(f.newDate)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       repository.updateSiteVisit(
         visit.copy(
-          visitDate = f.newDate.trim(),
+          visitDate = newDate,
           visitTime = f.newTime.trim(),
           rescheduleReason = f.reason.trim(),
           status = "Rescheduled",
         ),
       )
-      _statusMessage.value = "Visit rescheduled to ${f.newDate.trim()} at ${f.newTime.trim()}."
+      _statusMessage.value = "Visit rescheduled to $newDate at ${f.newTime.trim()}."
       onDone()
     }
   }
@@ -454,16 +468,17 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
 
   fun saveVisitFollowUp(visit: SiteVisitEntity) {
     val f = _visitFollowUpForm.value
-    if (f.date.isBlank() || f.time.isBlank() || f.notes.isBlank()) {
+    if (f.time.isBlank() || f.notes.isBlank() || (f.date.isNotBlank() && AirPropDateTime.parseDate(f.date) == null)) {
       _visitFollowUpForm.update { it.copy(errorMessage = "Please enter follow-up date, time, and notes.") }
       return
     }
     viewModelScope.launch {
+      val followUpDate = AirPropDateTime.parseDate(f.date)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       repository.addVisitFollowUp(
         VisitFollowUpEntity(
           visitId = visit.id,
           title = f.notes.trim(),
-          dateLabel = f.date.trim(),
+          dateLabel = followUpDate,
           timeLabel = f.time.trim(),
           assignedEmployee = f.assignedEmployee.substringBefore(" (").trim(),
           notes = f.notes.trim(),
@@ -490,7 +505,7 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
         TransactionTimelineEntity(
           transactionId = txn.id,
           title = "$newStage Stage",
-          subtitle = "14 Dec 2026 • Updated by ${txn.assignedEmployee.substringBefore(" (")}",
+          subtitle = "${AirPropDateTime.formatDateTime(System.currentTimeMillis())} • Updated by ${txn.assignedEmployee.substringBefore(" (")}",
           dotColorType = if (newStage == "Deal Closed") "green" else "amber",
         ),
       )
@@ -511,18 +526,21 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
   fun saveNewTransaction(propertiesList: List<PropertyEntity>, onSaved: (Int) -> Unit) {
     val f = _createTransactionForm.value
     val chosenProperty = propertiesList.firstOrNull { it.id == f.selectedPropertyId } ?: propertiesList.firstOrNull()
-    if (chosenProperty == null || f.buyerName.isBlank() || f.sellerName.isBlank() || f.amountInr.isBlank() || f.transactionDate.isBlank()) {
+    if (chosenProperty == null || f.buyerName.isBlank() || f.sellerName.isBlank() || f.amountInr.isBlank() ||
+      (f.transactionDate.isNotBlank() && AirPropDateTime.parseDate(f.transactionDate) == null)
+    ) {
       _createTransactionForm.update { it.copy(errorMessage = "Please fill in property, buyer, seller, amount, and date.") }
       return
     }
     viewModelScope.launch {
+      val transactionDate = AirPropDateTime.parseDate(f.transactionDate)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       val cleanDigits = f.amountInr.filter { it.isDigit() }.toLongOrNull() ?: 34500000L
       val crVal = cleanDigits / 10000000.0
       val amountShort = if (crVal >= 1.0) String.format("₹%.2f Cr", crVal) else "₹${cleanDigits / 100000} L"
       val txnId = repository.saveTransaction(
         TransactionEntity(
           txnCode = "TXN-MUM-${(910..999).random()}",
-          dateLabel = f.transactionDate.trim(),
+          dateLabel = transactionDate,
           propertyId = chosenProperty.id,
           propertyTitle = chosenProperty.title,
           propertyLocation = chosenProperty.neighborhood,
@@ -543,7 +561,7 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
         TransactionTimelineEntity(
           transactionId = txnId,
           title = "Negotiation & Initial Discussion",
-          subtitle = "${f.transactionDate.trim()} • ${f.buyerName}",
+          subtitle = "$transactionDate • ${f.buyerName}",
           dotColorType = "blue",
         ),
       )
@@ -655,7 +673,9 @@ class OperationsViewModel(private val repository: AirPropRepository) : ViewModel
       val updated = payout.copy(
         status = newStatus,
         paymentReference = paymentRef.trim().ifBlank { if (newStatus == "Paid") "UTR-HDFC-${(100000..999999).random()}" else "—" },
-        payoutDate = payoutDate.trim().ifBlank { if (newStatus == "Paid") "10 Dec 2026" else "Awaiting Approval" },
+        payoutDate = payoutDate.trim().ifBlank {
+          if (newStatus == "Paid") AirPropDateTime.formatToday() else "Awaiting Approval"
+        },
         amountLabel = if (newStatus == "Paid" && payout.amountLabel.contains("TBD")) "[₹ Placeholder — Confirmed]" else payout.amountLabel,
       )
       repository.updateCommissionPayout(updated)

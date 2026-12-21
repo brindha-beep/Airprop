@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -72,9 +74,11 @@ import com.example.ui.components.AirPropFieldLabel
 import com.example.ui.components.AirPropPrimaryButton
 import com.example.ui.components.AirPropTextField
 import com.example.ui.components.AirPropWorkspaceTopBar
+import com.example.ui.components.ImageViewerDialog
 import com.example.ui.components.WorkspaceTab
 import com.example.ui.theme.AirPropBlue
 import com.example.ui.theme.AirPropBorder
+import com.example.ui.theme.AirPropError
 import com.example.ui.theme.AirPropFieldBg
 import com.example.ui.theme.AirPropNavy
 import com.example.ui.theme.AirPropSuccessBg
@@ -89,9 +93,12 @@ fun CompanyProfileScreen(
   profile: CompanyProfileEntity?,
   branches: List<BranchEntity>,
   onUpdateProfile: (CompanyProfileEntity) -> Unit,
+  onDeleteLogo: () -> Unit,
+  isSavingProfile: Boolean = false,
   onAddBranch: (String, String, String) -> Unit,
   onBackClick: () -> Unit,
   onSelectTab: (WorkspaceTab) -> Unit,
+  onLogout: () -> Unit,
 ) {
   if (profile == null) return
 
@@ -101,6 +108,43 @@ fun CompanyProfileScreen(
   var editingAdmin by remember { mutableStateOf(false) }
   var editingWorkspace by remember { mutableStateOf(false) }
   var showAddBranchDialog by remember { mutableStateOf(false) }
+  var showLogoutConfirmation by remember { mutableStateOf(false) }
+  var showDeleteLogoConfirmation by remember { mutableStateOf(false) }
+  var showLogoViewer by remember { mutableStateOf(false) }
+
+  if (showLogoViewer && profile.logoUri.isNotBlank()) {
+    ImageViewerDialog(
+      images = listOf(profile.logoUri),
+      initialIndex = 0,
+      title = "${profile.companyName} logo",
+      onDismiss = { showLogoViewer = false },
+    )
+  }
+
+  if (showDeleteLogoConfirmation) {
+    AlertDialog(
+      onDismissRequest = { showDeleteLogoConfirmation = false },
+      containerColor = AirPropSurface,
+      title = { Text("Delete company logo?", style = MaterialTheme.typography.titleLarge) },
+      text = { Text("The uploaded logo will be removed from this workspace and its stored image file deleted.") },
+      confirmButton = {
+        TextButton(
+          enabled = !isSavingProfile,
+          onClick = {
+            showDeleteLogoConfirmation = false
+            onDeleteLogo()
+          },
+        ) {
+          Text("Delete Logo", color = AirPropError, fontWeight = FontWeight.SemiBold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDeleteLogoConfirmation = false }) {
+          Text("Cancel", color = AirPropTextSecondary)
+        }
+      },
+    )
+  }
 
   // Editable copies synced when toggled
   var draftCompanyName by remember(profile, editingBusiness) { mutableStateOf(profile.companyName) }
@@ -184,6 +228,30 @@ fun CompanyProfileScreen(
     )
   }
 
+  if (showLogoutConfirmation) {
+    AlertDialog(
+      onDismissRequest = { showLogoutConfirmation = false },
+      containerColor = AirPropSurface,
+      title = { Text("Log out?", style = MaterialTheme.typography.titleLarge) },
+      text = { Text("Are you sure you want to log out of AirProp?") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showLogoutConfirmation = false
+            onLogout()
+          },
+        ) {
+          Text("Logout", color = AirPropBlue, fontWeight = FontWeight.SemiBold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showLogoutConfirmation = false }) {
+          Text("Cancel", color = AirPropTextSecondary)
+        }
+      },
+    )
+  }
+
   Scaffold(
     topBar = {
       AirPropWorkspaceTopBar(
@@ -259,13 +327,15 @@ fun CompanyProfileScreen(
                 shape = RoundedCornerShape(12.dp),
                 color = AirPropSurface,
                 border = BorderStroke(1.dp, AirPropBorder),
-                modifier = Modifier.size(70.dp),
+                modifier = Modifier
+                  .size(70.dp)
+                  .clickable(enabled = profile.logoUri.isNotBlank()) { showLogoViewer = true },
               ) {
                 if (profile.logoUri.isNotBlank()) {
                   AsyncImage(
                     model = profile.logoUri,
                     contentDescription = "Company Logo",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                   )
                 } else {
@@ -311,23 +381,46 @@ fun CompanyProfileScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            AirPropPrimaryButton(
-              text = "Upload / Change Logo",
-              onClick = {
-                logoPickerLauncher.launch(
-                  PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
-              },
-              leadingContent = {
-                Icon(
-                  imageVector = Icons.Outlined.FileUpload,
-                  contentDescription = null,
-                  modifier = Modifier.size(18.dp),
-                )
-              },
+            Row(
               modifier = Modifier.fillMaxWidth(),
-              testTag = "upload_change_logo_button",
-            )
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              AirPropPrimaryButton(
+                text = "Upload / Change Logo",
+                enabled = !isSavingProfile,
+                onClick = {
+                  logoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                  )
+                },
+                leadingContent = {
+                  Icon(
+                    imageVector = Icons.Outlined.FileUpload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                },
+                modifier = Modifier.weight(1f),
+                testTag = "upload_change_logo_button",
+              )
+              if (profile.logoUri.isNotBlank()) {
+                TextButton(
+                  enabled = !isSavingProfile,
+                  onClick = { showDeleteLogoConfirmation = true },
+                  modifier = Modifier.weight(0.65f),
+                ) {
+                  Text("Delete", color = AirPropError)
+                }
+              }
+            }
+            if (isSavingProfile) {
+              CircularProgressIndicator(
+                modifier = Modifier.padding(top = 12.dp).size(22.dp),
+                color = AirPropBlue,
+                strokeWidth = 2.dp,
+              )
+            }
           }
 
           // 2. Business Information Card
@@ -577,6 +670,13 @@ fun CompanyProfileScreen(
             Spacer(modifier = Modifier.height(12.dp))
             ProfileFieldRow("Account Information", draftAccountPlan, { draftAccountPlan = it }, required = false, editable = editingWorkspace)
           }
+
+          AirPropPrimaryButton(
+            text = "Logout",
+            onClick = { showLogoutConfirmation = true },
+            modifier = Modifier.fillMaxWidth(),
+            testTag = "company_profile_logout_button",
+          )
 
           Spacer(modifier = Modifier.height(16.dp))
         }

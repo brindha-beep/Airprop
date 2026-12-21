@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AirPropDatabase
+import com.example.data.AirPropApiClient
 import com.example.data.AirPropRepository
 import com.example.data.SessionPreferences
 import com.example.ui.auth.AuthViewModel
@@ -26,7 +27,8 @@ class MainActivity : ComponentActivity() {
 
     val database = AirPropDatabase.getInstance(applicationContext)
     val sessionPrefs = SessionPreferences(applicationContext)
-    val repository = AirPropRepository(database.airPropDao(), sessionPrefs)
+    val apiClient = AirPropApiClient(contentResolver, BuildConfig.AIRPROP_API_BASE_URL)
+    val repository = AirPropRepository(database.airPropDao(), sessionPrefs, apiClient)
     val connectivityManager = applicationContext.getSystemService(ConnectivityManager::class.java)
     val isNetworkAvailable: () -> Boolean = {
       val activeNetwork = connectivityManager?.activeNetwork

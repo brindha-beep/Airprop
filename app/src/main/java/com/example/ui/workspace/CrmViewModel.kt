@@ -2,6 +2,7 @@ package com.example.ui.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AirPropApiException
 import com.example.data.AirPropRepository
 import com.example.data.BuyerEntity
 import com.example.data.CommunicationRecordEntity
@@ -13,6 +14,7 @@ import com.example.data.LeadEntity
 import com.example.data.PropertyEntity
 import com.example.data.SellerEntity
 import com.example.data.SiteVisitEntity
+import com.example.util.AirPropDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +48,7 @@ data class AssignLeadFormState(
 )
 
 data class FollowUpFormState(
-  val date: String = "12/14/2026",
+  val date: String = "",
   val time: String = "11:30 AM",
   val type: String = "Phone Call",
   val reminder: String = "15 mins before",
@@ -67,6 +69,7 @@ data class EditBuyerFormState(
   val assignedAgent: String = "Rahul Kumar",
   val status: String = "Active",
   val notes: String = "",
+  val profilePhotoUri: String = "",
   val errorMessage: String? = null,
 )
 
@@ -80,12 +83,13 @@ data class EditSellerFormState(
   val category: String = "Residential",
   val assignedAgent: String = "Rahul Kumar",
   val mandateNotes: String = "",
+  val profilePhotoUri: String = "",
   val errorMessage: String? = null,
 )
 
 data class CommunicationFormState(
   val type: String = "Phone Call",
-  val date: String = "12/14/2026",
+  val date: String = "",
   val summary: String = "",
   val errorMessage: String? = null,
 )
@@ -224,7 +228,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
         assignedAgent = f.assignedEmployee,
         relatedBuyerInfo = f.relatedBuyerSellerInfo.trim(),
         notes = f.notes.trim(),
-        lastActivityLabel = "Last: Dec 14",
+        lastActivityLabel = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}",
       )
       repository.updateLead(updated)
       if (original.pipelineStage != f.lifecycleStatus) {
@@ -235,7 +239,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
             title = "Status Changed",
             description = "Moved from ${original.pipelineStage} to ${f.lifecycleStatus} by ${f.assignedEmployee}.",
             actor = f.assignedEmployee,
-            timeLabel = "Dec 14 • Just now",
+            timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
           ),
         )
       }
@@ -251,7 +255,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       repository.updateLead(
         lead.copy(
           pipelineStage = newStage,
-          lastActivityLabel = "Last: Dec 14",
+          lastActivityLabel = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}",
         ),
       )
       repository.addLeadActivity(
@@ -261,7 +265,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           title = "Status Changed",
           description = "Moved from $previous to $newStage by ${lead.assignedAgent}.",
           actor = lead.assignedAgent,
-          timeLabel = "Dec 14 • Just now",
+          timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
         ),
       )
       _statusMessage.value = "Lifecycle updated to $newStage."
@@ -279,10 +283,10 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           title = "Note Added • ${lead.assignedAgent}",
           description = clean,
           actor = lead.assignedAgent,
-          timeLabel = "Dec 14 • Just now",
+          timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
         ),
       )
-      repository.updateLead(lead.copy(lastActivityLabel = "Last: Dec 14"))
+      repository.updateLead(lead.copy(lastActivityLabel = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}"))
       _statusMessage.value = "Note added to activity timeline."
     }
   }
@@ -303,8 +307,8 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       repository.updateLead(
         lead.copy(
           assignedAgent = newOwner,
-          assignedDateLabel = "Dec 14, 2026",
-          lastActivityLabel = "Last: Dec 14",
+          assignedDateLabel = AirPropDateTime.formatToday(),
+          lastActivityLabel = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}",
         ),
       )
       repository.addLeadAssignmentHistory(
@@ -314,7 +318,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           currentAssignee = newOwner,
           reason = f.reasonNote.trim(),
           assignedBy = "Arjun Mehta",
-          dateLabel = "Dec 14, 2026",
+          dateLabel = AirPropDateTime.formatToday(),
         ),
       )
       repository.addLeadActivity(
@@ -324,7 +328,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           title = "Lead Reassigned",
           description = "Reassigned from $prevOwner to $newOwner by Arjun Mehta.",
           actor = "Arjun Mehta",
-          timeLabel = "Dec 14 • Just now",
+          timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
         ),
       )
       _assignLeadForm.value = AssignLeadFormState()
@@ -339,11 +343,12 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
 
   fun scheduleFollowUp(lead: LeadEntity) {
     val f = _followUpForm.value
-    if (f.date.isBlank() || f.time.isBlank() || f.notes.isBlank()) {
+    if (f.time.isBlank() || f.notes.isBlank() || (f.date.isNotBlank() && AirPropDateTime.parseDate(f.date) == null)) {
       _followUpForm.update { it.copy(errorMessage = "Please fill in date, time, and follow-up notes.") }
       return
     }
     viewModelScope.launch {
+      val followUpDate = AirPropDateTime.parseDate(f.date)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       val shortReminder = f.reminder
         .replace("15 mins before", "15m before")
         .replace("30 mins before", "30m before")
@@ -356,7 +361,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           leadName = lead.fullName,
           leadCode = lead.leadCode,
           followUpType = f.type,
-          dateLabel = f.date.trim(),
+          dateLabel = followUpDate,
           timeLabel = f.time.trim(),
           reminderLabel = shortReminder,
           notes = f.notes.trim(),
@@ -368,16 +373,16 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           leadId = lead.id,
           category = "Follow-ups",
           title = "Follow-up Scheduled",
-          description = "${f.type} scheduled for ${f.date.trim()} at ${f.time.trim()} ($shortReminder reminder).",
+          description = "${f.type} scheduled for $followUpDate at ${f.time.trim()} ($shortReminder reminder).",
           actor = lead.assignedAgent,
-          timeLabel = "Dec 14 • Just now",
+          timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
         ),
       )
       repository.updateLead(
         lead.copy(
-          nextFollowUpLabel = "Next: ${f.date.trim()}",
+          nextFollowUpLabel = "Next: $followUpDate",
           isOverdue = false,
-          lastActivityLabel = "Last: Dec 14",
+          lastActivityLabel = "Last: ${AirPropDateTime.formatShortDate(AirPropDateTime.today())}",
         ),
       )
       _followUpForm.value = FollowUpFormState()
@@ -400,7 +405,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           title = "Follow-up Completed",
           description = "${followUp.followUpType} marked completed for ${followUp.leadName}.",
           actor = "Rahul Kumar",
-          timeLabel = "Dec 14 • Just now",
+          timeLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
         ),
       )
       _statusMessage.value = "Follow-up marked as completed."
@@ -426,6 +431,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       assignedAgent = buyer.assignedAgent,
       status = buyer.status,
       notes = buyer.notes,
+      profilePhotoUri = buyer.profilePhotoUri,
     )
   }
 
@@ -440,9 +446,10 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       return
     }
     viewModelScope.launch {
-      val id = if (existing != null && f.buyerId > 0) {
-        repository.updateBuyer(
-          existing.copy(
+      try {
+        val id = if (existing != null && f.buyerId > 0) {
+          repository.updateBuyer(
+            existing.copy(
             fullName = f.fullName.trim(),
             phone = f.phone.trim(),
             email = f.email.trim(),
@@ -454,12 +461,13 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
             assignedAgent = f.assignedAgent,
             status = f.status,
             notes = f.notes.trim(),
-          ),
-        )
-        existing.id
-      } else {
-        repository.saveBuyer(
-          BuyerEntity(
+            profilePhotoUri = f.profilePhotoUri,
+            ),
+          )
+          existing.id
+        } else {
+          repository.saveBuyer(
+            BuyerEntity(
             buyerCode = "#BY-${(4100..4999).random()}",
             fullName = f.fullName.trim(),
             phone = f.phone.trim(),
@@ -472,12 +480,18 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
             assignedAgent = f.assignedAgent,
             status = "Active",
             notes = f.notes.trim(),
-          ),
-        )
+            profilePhotoUri = f.profilePhotoUri,
+            ),
+          )
+        }
+        _selectedBuyerId.value = id
+        _statusMessage.value = if (existing != null && f.buyerId > 0) "Buyer profile updated." else "New buyer created."
+        onSaved(id)
+      } catch (error: AirPropApiException) {
+        val message = "Could not save buyer profile: ${error.message}"
+        _editBuyerForm.update { it.copy(errorMessage = message) }
+        _statusMessage.value = message
       }
-      _selectedBuyerId.value = id
-      _statusMessage.value = if (existing != null && f.buyerId > 0) "Buyer profile updated." else "New buyer created."
-      onSaved(id)
     }
   }
 
@@ -490,7 +504,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
           entityType = "Buyer",
           entityId = buyer.id,
           commType = "Message",
-          dateLabel = "Dec 14, Just now",
+          dateLabel = AirPropDateTime.formatDateTime(System.currentTimeMillis()),
           summary = clean,
           loggedBy = buyer.assignedAgent,
         ),
@@ -515,6 +529,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       category = seller.category,
       assignedAgent = seller.assignedAgent,
       mandateNotes = seller.mandateNotes,
+      profilePhotoUri = seller.profilePhotoUri,
     )
   }
 
@@ -529,9 +544,10 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
       return
     }
     viewModelScope.launch {
-      val id = if (existing != null && f.sellerId > 0) {
-        repository.updateSeller(
-          existing.copy(
+      try {
+        val id = if (existing != null && f.sellerId > 0) {
+          repository.updateSeller(
+            existing.copy(
             fullName = f.fullName.trim(),
             phone = f.phone.trim(),
             email = f.email.trim(),
@@ -539,12 +555,13 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
             category = f.category,
             assignedAgent = f.assignedAgent,
             mandateNotes = f.mandateNotes.trim(),
-          ),
-        )
-        existing.id
-      } else {
-        repository.saveSeller(
-          SellerEntity(
+            profilePhotoUri = f.profilePhotoUri,
+            ),
+          )
+          existing.id
+        } else {
+          repository.saveSeller(
+            SellerEntity(
             sellerCode = "#SL-${(3100..3999).random()}",
             fullName = f.fullName.trim(),
             phone = f.phone.trim(),
@@ -556,12 +573,18 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
             assignedAgent = f.assignedAgent,
             verificationStatus = "Verified",
             mandateNotes = f.mandateNotes.trim(),
-          ),
-        )
+            profilePhotoUri = f.profilePhotoUri,
+            ),
+          )
+        }
+        _selectedSellerId.value = id
+        _statusMessage.value = if (existing != null && f.sellerId > 0) "Seller profile updated." else "New seller added."
+        onSaved(id)
+      } catch (error: AirPropApiException) {
+        val message = "Could not save seller profile: ${error.message}"
+        _editSellerForm.update { it.copy(errorMessage = message) }
+        _statusMessage.value = message
       }
-      _selectedSellerId.value = id
-      _statusMessage.value = if (existing != null && f.sellerId > 0) "Seller profile updated." else "New seller added."
-      onSaved(id)
     }
   }
 
@@ -571,17 +594,18 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
 
   fun addCommunicationRecord(entityType: String, entityId: Int) {
     val f = _commForm.value
-    if (f.summary.isBlank()) {
+    if (f.summary.isBlank() || (f.date.isNotBlank() && AirPropDateTime.parseDate(f.date) == null)) {
       _commForm.update { it.copy(errorMessage = "Please enter call summary or follow-up notes.") }
       return
     }
     viewModelScope.launch {
+      val communicationDate = AirPropDateTime.parseDate(f.date)?.let(AirPropDateTime::formatDate) ?: AirPropDateTime.formatToday()
       repository.addCommunicationRecord(
         CommunicationRecordEntity(
           entityType = entityType,
           entityId = entityId,
           commType = f.type,
-          dateLabel = "${f.date.trim()} • Just now",
+          dateLabel = "$communicationDate • Just now",
           summary = f.summary.trim(),
           loggedBy = "Rahul Kumar",
         ),
@@ -597,7 +621,7 @@ class CrmViewModel(private val repository: AirPropRepository) : ViewModel() {
         rel.copy(
           status = "Terminated",
           historyMeta = "Ended by company administrator",
-          historyDateLabel = "Dec 14",
+          historyDateLabel = AirPropDateTime.formatToday(),
         ),
       )
       _statusMessage.value = "Partnership with ${rel.companyName} terminated."

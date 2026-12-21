@@ -90,6 +90,8 @@ import com.example.ui.theme.AirPropSuccessBorder
 import com.example.ui.theme.AirPropSuccessText
 import com.example.ui.theme.AirPropSurface
 import com.example.ui.theme.AirPropTextSecondary
+import com.example.util.AirPropDateTime
+import com.example.util.rememberCurrentDate
 
 // Screen 7: Site Visit Listing
 @Composable
@@ -101,12 +103,13 @@ fun SiteVisitListingScreen(
   onVisitDetailsClick: (Int) -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   var searchQuery by remember { mutableStateOf("") }
   var statusFilter by remember { mutableStateOf("All Statuses") }
   var agentFilter by remember { mutableStateOf("All Agents") }
   var dateFilter by remember { mutableStateOf("All Dates") }
 
-  val filtered = remember(visits, searchQuery, statusFilter, agentFilter, dateFilter) {
+  val filtered = remember(visits, searchQuery, statusFilter, agentFilter, dateFilter, today) {
     val q = searchQuery.trim().lowercase()
     visits.filter { v ->
       val matchQ = q.isEmpty() ||
@@ -116,9 +119,11 @@ fun SiteVisitListingScreen(
         v.visitCode.lowercase().contains(q)
       val matchStatus = statusFilter == "All Statuses" || v.status.equals(statusFilter, ignoreCase = true)
       val matchAgent = agentFilter == "All Agents" || v.assignedAgent.equals(agentFilter, ignoreCase = true)
+      val visitDate = AirPropDateTime.parseDate(v.visitDate)
       val matchDate = when (dateFilter) {
-        "Today" -> v.visitDate.contains("Today", ignoreCase = true) || v.visitDate.contains("10 Dec", ignoreCase = true)
-        "This Week" -> !v.status.equals("Cancelled", ignoreCase = true)
+        "Today" -> visitDate == today
+        "This Week" -> !v.status.equals("Cancelled", ignoreCase = true) &&
+          visitDate?.let { AirPropDateTime.isWithinCurrentWeek(it, today) } == true
         else -> true
       }
       matchQ && matchStatus && matchAgent && matchDate
@@ -310,7 +315,7 @@ fun SiteVisitListingScreen(
                   }
                   Column(modifier = Modifier.weight(1f)) {
                     Text("Visit Date & Time", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
-                    Text(visit.visitDate, style = MaterialTheme.typography.labelLarge, color = AirPropNavy)
+                    Text(AirPropDateTime.formatDateOrOriginal(visit.visitDate), style = MaterialTheme.typography.labelLarge, color = AirPropNavy)
                     Text(visit.visitTime, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = AirPropNavy)
                   }
                 }
@@ -440,7 +445,7 @@ fun SiteVisitDetailsScreen(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text("Schedule & Status", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AirPropNavy)
-              Text("${visit.visitDate} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+              Text("${AirPropDateTime.formatDateOrOriginal(visit.visitDate)} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
             }
             Spacer(modifier = Modifier.height(12.dp))
             AirPropDropdownField(
@@ -528,6 +533,7 @@ fun RescheduleVisitScreen(
   onCancelClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   Scaffold(
     topBar = {
       PartnerSubPageTopBar(
@@ -567,7 +573,7 @@ fun RescheduleVisitScreen(
           }
 
           AirPropCard(contentPadding = PaddingValues(16.dp)) {
-            Text("Current Schedule: ${visit.visitDate} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
+            Text("Current Schedule: ${AirPropDateTime.formatDateOrOriginal(visit.visitDate)} • ${visit.visitTime}", style = MaterialTheme.typography.bodySmall, color = AirPropTextSecondary)
             Spacer(modifier = Modifier.height(4.dp))
             Text(visit.propertyTitle, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AirPropNavy)
             Spacer(modifier = Modifier.height(2.dp))
@@ -577,10 +583,10 @@ fun RescheduleVisitScreen(
           AirPropCard(contentPadding = PaddingValues(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
               AirPropTextField(
-                value = formState.newDate,
+                value = formState.newDate.ifBlank { AirPropDateTime.formatDate(today) },
                 onValueChange = { v -> onUpdate { it.copy(newDate = v) } },
                 label = "New Date",
-                placeholder = "12/14/2026",
+                placeholder = AirPropDateTime.formatDate(today),
                 required = true,
                 modifier = Modifier.weight(1f),
               )
@@ -899,6 +905,7 @@ fun SiteVisitFollowUpScreen(
   onBackClick: () -> Unit,
   onSelectMainTab: (MainAnalyticsTab) -> Unit,
 ) {
+  val today = rememberCurrentDate()
   Scaffold(
     topBar = {
       PartnerSubPageTopBar(
@@ -946,10 +953,10 @@ fun SiteVisitFollowUpScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
               AirPropTextField(
-                value = formState.date,
+                value = formState.date.ifBlank { AirPropDateTime.formatDate(today) },
                 onValueChange = { v -> onUpdateForm { it.copy(date = v) } },
                 label = "Follow-up Date",
-                placeholder = "12/12/2026",
+                placeholder = AirPropDateTime.formatDate(today),
                 modifier = Modifier.weight(1f),
               )
               AirPropTextField(
